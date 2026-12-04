@@ -1135,7 +1135,8 @@ function printLayout(p){
       const maxL=Math.max(1,Math.floor((+p.hTitle-2)/(tsz*1.15))),lines=Math.min(3,maxL);
       const want=[],min=[];for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];const t=String(a?.title||'').trim();
         if(!t){want.push(colW*.85);min.push(Math.min(colW,24));continue}
-        const words=t.split(/\s+/),longest=Math.max(...words.map(w=>meas(w,tsz)));const total=meas(t,tsz);
+        const words=t.split(/\s+/);let longest=Math.max(...words.map(w=>meas(w,tsz)));const total=meas(t,tsz);
+        hrows.forEach(r=>{if(r.id==='title')return;const v=String(hrowVal(a,r)||'');if(v)longest=Math.max(longest,...v.split(/\s+/).map(w=>meas(w,fs-.5)*.94))});
         want.push(Math.min(colW*2.1,Math.max(24,longest+pad*2+2,total/lines+pad*2+4)));min.push(Math.min(colW*1.2,Math.max(20,longest*.72+pad*2)))} // capped so one long word can't hog the page
       const sw=want.reduce((x,y)=>x+y,0),sm=min.reduce((x,y)=>x+y,0);
       if(sw<=avail){const extra=(avail-sw)/cpp;for(let c=0;c<cpp;c++)ws[c]=want[c]+extra}
@@ -1156,7 +1157,7 @@ function printLayout(p){
       box(m,subjW,p.subjectLabel||'Subject',b&&p.fillHeader?b.subject:'',18,false);box(m+subjW+gap,stdW,p.standardLabel||'Standard',b&&p.fillHeader?b.standard:'',12,true);
       const ix=m+subjW+stdW+gap*2;rect(ix,m,infoW,headH,{r:R,fill:C.box,stroke:C.line,lw:.8});
       const info=[['Trimester',t.name],['Teacher',state.profile.teacher],['Class',[state.profile.grade,state.profile.year].filter(Boolean).join(' · ')]];
-      const lh=(headH-8)/3;info.forEach(([k,v],i)=>{text(k.toUpperCase(),ix,m+4+i*lh,62,lh,{size:6.5,bold:true,color:C.label,align:'left',pad:9});text(v||'',ix+58,m+4+i*lh,infoW-60,lh,{size:9,bold:true,align:'left',pad:2,color:k==='Trimester'&&p.inkGrades?t.color:C.text})});}
+      const lh=(headH-8)/3;info.forEach(([k,v],i)=>{text(k.toUpperCase(),ix,m+4+i*lh,62,lh,{size:6.5,bold:true,color:C.label,align:'left',pad:9});text(v||'',ix+58,m+4+i*lh,infoW-60,lh,{size:9,bold:true,align:'left',pad:2,wrap:true,color:k==='Trimester'&&p.inkGrades?t.color:C.text})});}
     // table backgrounds
     const rowsHere=Math.min(rpp,nRows-rp*rpp);const bodyY=tableY+hrH;const tableH=hrH+rowsHere*rowH;
     rect(tableX,tableY,tableW,tableH,{r:R,fill:'#ffffff'});
@@ -1189,13 +1190,13 @@ function printLayout(p){
 function fitText(o,measure,smart){const mw=o.w-o.pad*2;
   const at=sz=>{const lines=o.wrap?wrapLines(t=>measure(t,sz),o.text,mw):String(o.text).split('\n').slice(0,1);const lh=sz*1.15,maxL=Math.max(1,Math.floor((o.h-2)/lh));
     return{lines,size:sz,maxL,fits:lines.length<=maxL&&lines.every(l=>measure(l,sz)<=mw+.01)}};
-  if(smart){const min=Math.max(4.2,o.size*.45);for(let sz=o.size;sz>=min-1e-9;sz=+(sz-.25).toFixed(2)){const r=at(sz);if(r.fits)return r}
+  if(!smart&&at(o.size).fits)return at(o.size); // smart fit off: keep the size unless it would spill out
+  {const min=Math.max(4.2,o.size*.45);for(let sz=o.size;sz>=min-1e-9;sz=+(sz-.25).toFixed(2)){const r=at(sz);if(r.fits)return r}
     const sz=min,r=at(sz);let L=[];for(const l of r.lines){if(measure(l,sz)<=mw){L.push(l);continue}const parts=[];let cur='';for(const ch of l){if(measure(cur+ch+'-',sz)>mw&&cur){parts.push(cur);cur=ch}else cur+=ch}if(cur)parts.push(cur);
       while(parts.length>1&&parts[parts.length-1].length<3&&parts[parts.length-2].length>3){const a=parts[parts.length-2];parts[parts.length-2]=a.slice(0,-1);parts[parts.length-1]=a.slice(-1)+parts[parts.length-1]} // no lonely 1–2 letter endings
       parts.forEach((p,k)=>L.push(k<parts.length-1&&!/[-\s]$/.test(p)?p+'-':p))}
-    if(L.length>r.maxL){L=L.slice(0,r.maxL);let t=L[r.maxL-1];while(t.length>1&&measure(t+'…',sz)>mw)t=t.slice(0,-1);L[r.maxL-1]=t+'…'}return{lines:L,size:sz}}
-  const r=at(o.size);let lines=r.lines;if(lines.length>r.maxL){lines=lines.slice(0,r.maxL);lines[r.maxL-1]+='…'}
-  if(!o.wrap)while(lines[0].length>1&&measure(lines[0],o.size)>mw)lines[0]=lines[0].slice(0,-2)+'…';return{lines,size:o.size}}
+    if(L.length>r.maxL){L=L.slice(0,r.maxL);let t=L[r.maxL-1];while(t.length>1&&measure(t+'…',sz)>mw)t=t.slice(0,-1);L[r.maxL-1]=t+'…'}
+    if(!o.wrap)L=L.slice(0,1).map(t=>{while(t.length>1&&measure(t,sz)>mw)t=t.slice(0,-2)+'…';return t});return{lines:L,size:sz}}}
 function wrapLines(measure,text,maxW){const out=[];for(const para of String(text).split('\n')){let cur='';for(const w of para.split(/\s+/)){const t=cur?cur+' '+w:w;if(measure(t)<=maxW||!cur)cur=t;else{out.push(cur);cur=w}}out.push(cur)}return out}
 const imgCache={};function getImg(src){if(!imgCache[src]){const i=new Image();i.src=src;imgCache[src]=i}return imgCache[src]}
 function drawCanvas(cv,page){
