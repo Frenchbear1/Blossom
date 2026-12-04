@@ -54,7 +54,15 @@ a{color:var(--accent)}
 .wrap{flex-wrap:wrap}
 .grow{flex:1}
 .hide{display:none!important}
-.phin{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1;font-size:16px;border-radius:50%}
+.phin{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1;font-size:16px}
+.phbtn{position:relative;flex:none;padding:0;border:0;background:none;cursor:pointer;border-radius:50%}.phbtn .avatar{display:grid;place-items:center}
+.phcam{position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px;pointer-events:none}
+.pm-list{display:grid;gap:9px}.pmb{position:relative;overflow:hidden;width:100%;justify-content:center}
+.crop-box{width:min(380px,100%)}.crop-box h3{margin-bottom:12px}
+.crop-st{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:16px;background:#111;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.crop-st img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85);pointer-events:none}
+.crop-z{width:100%;margin-top:14px}
 
 /* ---------- shell ---------- */
 .app{display:grid;grid-template-columns:240px 1fr;min-height:100dvh}
@@ -574,7 +582,7 @@ function setGrade(aid,sid,v,{silent}={}){
 const Photos={db:null,thumbs:{},_open:null,
   open(){return this._open||(this._open=new Promise((res,rej)=>{const r=indexedDB.open('blossom-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)}))},
   async op(mode,f){await this.open();return new Promise((res,rej)=>{const t=this.db.transaction('p',mode),r=f(t.objectStore('p'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('Photo storage error'))})},
-  async put(sid,blob){blob=await normalizeImage(blob);const thumb=await makeThumb(blob);await this.op('readwrite',st=>st.put({blob,thumb,type:blob.type,t:Date.now()},sid));this.thumbs[sid]=thumb},
+  async put(sid,blob,orig){blob=await normalizeImage(blob);if(orig)orig=await normalizeImage(orig);const thumb=await makeThumb(blob);const rec={blob,thumb,type:blob.type,t:Date.now()};if(orig)rec.orig=orig;await this.op('readwrite',st=>st.put(rec,sid));this.thumbs[sid]=thumb},
   get(sid){return this.op('readonly',st=>st.get(sid))},
   async del(sid){await this.op('readwrite',st=>st.delete(sid));delete this.thumbs[sid]},
   async clear(){await this.op('readwrite',st=>st.clear());this.thumbs={}},
@@ -1058,9 +1066,9 @@ function studentSheet(s){
   const notes=state.notes.filter(n=>n.sid===d.id).sort((a,b)=>b.t-a.t);
   const books=state.books.filter(b=>!b.archived);
   openSheet(isNew?'New student':fullName(s),`
-    <div class="row"><label id="ph" style="cursor:pointer;position:relative;display:block;flex:none"><input type="file" accept="image/*" id="phin" class="phin" aria-label="Choose a photo">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px;pointer-events:none">📷</span></label>
+    <div class="row"><button type="button" id="ph" class="phbtn" aria-label="Photo options"><span class="avatar" style="width:84px;height:84px;font-size:28px"></span><span class="phcam">📷</span></button>
       <div class="grow" style="display:grid;gap:8px"><input class="in" name="first" placeholder="First name"><input class="in" name="last" placeholder="Last name"></div></div>
-    <div class="row" style="gap:6px;margin-top:-4px">${Photos.thumbs[d.id]?'<button class="btn sm ghost" id="rmph">Remove photo</button>':''}<span class="muted small" id="phnote">${Photos.thumbs[d.id]?'📱 Saved on this device only':'Tap the circle to add a photo'}</span></div>
+    <div class="row" style="gap:6px;margin-top:-4px"><span class="muted small" id="phnote">${Photos.thumbs[d.id]?'📱 Saved on this device only · tap to change':'Tap the circle to add a photo'}</span></div>
     ${fold('stu-details','👪 Grown-up & details',`<div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
     <label class="f"><span>Grown-up's name</span><input class="in" name="parent"></label><label class="f"><span>Grown-up's phone</span><input class="in" type="tel" name="phone"></label></div>
     <label class="f" style="margin-top:12px"><span>Grown-up's email</span><input class="in" type="email" name="email"></label>`,{cls:'card inset',sum:esc(d.parent||(d.birthday?'🎂 '+fmtDate(d.birthday):'optional'))})}
@@ -1071,17 +1079,21 @@ function studentSheet(s){
     <label class="switch">Moved away / inactive (keeps their grades, hides them) <input type="checkbox" class="tg" name="inactive"></label>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
   onMount:sh=>{bindForm(sh,d);
-    const phin=$('#phin',sh);phin.onclick=()=>{window._picking=Date.now()};
-    const gotPhoto=async()=>{window._picking=0;const file=phin.files&&phin.files[0];if(!file)return;const note=$('#phnote',sh);note.textContent='📷 Adding photo…';
-      try{const th=await makeThumb(file);const av=$('#ph .avatar',sh);av.style.backgroundImage=`url('${th}')`;av.style.backgroundSize='cover';av.textContent='';
-        if(isNew){pend={blob:file};note.textContent='📷 Photo added — it saves with the student'}
-        else{await Photos.put(d.id,file);pend=null;note.textContent='📱 Photo saved on this device only';if(!$('#rmph',sh))render()}}
-      catch(e){note.textContent='Tap the circle to add a photo';toast(e.message)}finally{phin.value=''}};
-    phin.addEventListener('change',gotPhoto);phin.addEventListener('cancel',()=>{window._picking=0});
-    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>confirmSheet('Remove this photo? (It’s gone once you tap Save.)',()=>{pend={remove:true};const av=$('#ph .avatar',sh);av.style.backgroundImage='none';av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase()},'Remove',{keep:true,icon:'🖼️'}));
+    // photo: tap the circle for a small menu (only the buttons that apply). Existing students save right away.
+    const ini=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase(),note=$('#phnote',sh);
+    let thumb=Photos.thumbs[d.id]||null;
+    const paint=()=>{const av=$('#ph .avatar',sh);if(thumb){av.style.background=`center/cover url('${thumb}')`;av.textContent=''}else{av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=ini}};paint();
+    const src=async()=>{if(pend?.blob)return pend.orig||pend.blob;const r=await Photos.get(d.id);return r?.orig||r?.blob};
+    const apply=async(blob,orig,msg)=>{note.textContent='📷 Saving photo…';
+      try{if(isNew){pend={blob,orig};thumb=await makeThumb(blob);note.textContent='📷 Photo added. It saves with the student'}
+        else{await Photos.put(d.id,blob,orig);thumb=Photos.thumbs[d.id];pend=null;note.textContent=msg||'📱 Photo saved on this device only';render()}paint()}
+      catch(e){note.textContent='Tap the circle to add a photo';toast(e.message)}};
+    $('#ph',sh).onclick=()=>photoMenu(!!thumb,{
+      pick:file=>apply(file,null),
+      crop:async()=>{const b=await src();if(b)cropPhoto(b,c=>apply(c,b,'✂️ Cropped and saved'))},
+      remove:()=>confirmSheet('Remove this photo?',async()=>{if(isNew)pend=null;else{await Photos.del(d.id);pend=null;render()}thumb=null;paint();note.textContent='Tap the circle to add a photo'},'Remove',{keep:true,icon:'🖼️'})});
     $('#ok',sh).onclick=async()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
-      if(pend?.blob){const b=$('#ok',sh);b.disabled=true;b.textContent='Saving…';try{await Photos.put(d.id,pend.blob)}catch(e){toast(e.message);b.disabled=false;b.textContent='Save';return}}
-      if(pend?.remove)await Photos.del(d.id);
+      if(pend?.blob){const b=$('#ok',sh);b.disabled=true;b.textContent='Saving…';try{await Photos.put(d.id,pend.blob,pend.orig)}catch(e){toast(e.message);b.disabled=false;b.textContent='Save';return}}
       if(isNew){state.students.push(d);log(`Added student ${fullName(d)}`,'student')}else{Object.assign(s,d);log(`Updated ${fullName(s)}`,'student')}save();closeSheet();render()};
     if(!isNew){
       $('#del',sh).onclick=()=>confirmSheet(`Delete ${fullName(s)} and all their grades and notes? (Tip: “Moved away” keeps their records.)`,()=>{state.students=state.students.filter(x=>x!==s);Photos.del(s.id).catch(()=>{});Object.keys(state.grades).forEach(k=>k.endsWith('|'+s.id)&&delete state.grades[k]);state.notes=state.notes.filter(n=>n.sid!==s.id);log(`Deleted student ${fullName(s)}`,'student');save();render()});
@@ -1089,6 +1101,40 @@ function studentSheet(s){
       $('#nlist',sh).onclick=e=>{const id=e.target.closest('[data-rmn]')?.dataset.rmn;if(!id)return;confirmSheet('Delete this note?',()=>{state.notes=state.notes.filter(n=>n.id!==id);save();studentSheet(s)},'Delete',{keep:true})};
     }}});
 }
+function photoMenu(has,{pick,crop,remove}){$('.cfm')?.remove();const el=document.createElement('div');el.className='cfm';
+  const fileBtn=label=>`<label class="btn ${has?'':'primary'} pmb">${label}<input type="file" accept="image/*" class="phin" data-pick></label>`;
+  el.innerHTML=`<div class="cfm-bg"></div><div class="cfm-box pmenu" role="dialog" aria-modal="true"><div class="cfm-ic" style="background:color-mix(in srgb,var(--accent) 16%,var(--surface))">📷</div><h3>${has?'Student photo':'Add a photo'}</h3><p>Photos stay on this device only.</p>
+    <div class="pm-list">${has?`<button class="btn primary pmb" data-m="crop">✂️ Crop photo</button>${fileBtn('🖼️ Replace photo')}<button class="btn danger pmb" data-m="remove">🗑️ Remove photo</button>`:fileBtn('🖼️ Choose from library')}<button class="btn ghost pmb" data-no>Cancel</button></div></div>`;
+  document.body.append(el);requestAnimationFrame(()=>el.classList.add('open'));
+  const close=()=>{el.classList.remove('open');document.removeEventListener('keydown',kd);setTimeout(()=>el.remove(),220)};const kd=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',kd);
+  const inp=$('[data-pick]',el);inp.onclick=()=>{window._picking=Date.now()};inp.addEventListener('cancel',()=>{window._picking=0});
+  inp.addEventListener('change',()=>{window._picking=0;const f=inp.files&&inp.files[0];close();if(f)pick(f)});
+  el.addEventListener('click',e=>{if(e.target.closest('[data-no]')||e.target.classList.contains('cfm-bg'))return close();const m=e.target.closest('[data-m]')?.dataset.m;if(m){close();({crop,remove})[m]()}})}
+// square crop with a circle guide: drag to move, pinch / slider / wheel to zoom
+async function cropPhoto(blob,done){let im;try{im=await decodeImage(blob)}catch(e){return toast(e.message)}
+  const W=im.width,H=im.height,url=URL.createObjectURL(blob);$('.cfm')?.remove();const el=document.createElement('div');el.className='cfm';
+  el.innerHTML=`<div class="cfm-bg"></div><div class="cfm-box crop-box" role="dialog" aria-modal="true"><h3>Crop photo</h3><div class="crop-st"><img src="${url}" alt="" draggable="false"><div class="crop-ring"></div></div>
+    <input type="range" class="crop-z" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><p class="muted small" style="margin:4px 0 14px">Drag to move · pinch or slide to zoom</p>
+    <div class="cfm-btns"><button class="btn" data-no>Cancel</button><button class="btn primary" data-yes>Use photo</button></div></div>`;
+  document.body.append(el);requestAnimationFrame(()=>el.classList.add('open'));
+  const st=$('.crop-st',el),img=$('img',el),zr=$('.crop-z',el);let S=st.clientWidth,z=1,x=0,y=0;const base=()=>S/Math.min(W,H);
+  const clamp=()=>{const k=base()*z,w=W*k,h=H*k;x=Math.min(0,Math.max(S-w,x));y=Math.min(0,Math.max(S-h,y))};
+  const draw=()=>{clamp();const k=base()*z;img.style.width=W*k+'px';img.style.height=H*k+'px';img.style.transform=`translate(${x}px,${y}px)`};
+  const zoomTo=(nz,cx=S/2,cy=S/2)=>{nz=Math.min(4,Math.max(1,nz));const f=nz/z;x=cx-(cx-x)*f;y=cy-(cy-y)*f;z=nz;zr.value=z;draw()};
+  {const k=base();x=(S-W*k)/2;y=(S-H*k)/2;draw()}
+  const pts=new Map();let last=null;
+  st.addEventListener('pointerdown',e=>{st.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last=null});
+  st.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);const r=st.getBoundingClientRect();
+    if(pts.size===1){x+=e.clientX-p.x;y+=e.clientY-p.y;draw()}
+    else{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const[a,b]=[...pts.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y);if(last)zoomTo(z*dd/last,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);last=dd;return}
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY})});
+  const up=e=>{pts.delete(e.pointerId);last=null};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+  st.addEventListener('wheel',e=>{e.preventDefault();const r=st.getBoundingClientRect();zoomTo(z*(e.deltaY<0?1.08:1/1.08),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  zr.oninput=()=>zoomTo(+zr.value);
+  const close=()=>{el.classList.remove('open');setTimeout(()=>{el.remove();URL.revokeObjectURL(url)},220)};
+  el.addEventListener('click',e=>{if(e.target.closest('[data-no]')||e.target.classList.contains('cfm-bg'))return close();
+    if(e.target.closest('[data-yes]')){const k=base()*z,sx=-x/k,sy=-y/k,sw=S/k,out=Math.min(1200,Math.round(sw));const c=document.createElement('canvas');c.width=c.height=out;
+      c.getContext('2d').drawImage(im,sx,sy,sw,sw,0,0,out,out);c.toBlob(b=>{close();if(b)done(b)},'image/jpeg',.9)}})}
 function pickFile(accept,cb){$$('input.picker').forEach(x=>x.remove());const i=document.createElement('input');i.type='file';i.accept=accept;i.className='picker';
   i.style.cssText='position:fixed;left:50%;top:50%;width:2px;height:2px;opacity:0';document.body.append(i);window._picking=Date.now();
   const done=()=>{window._picking=0;const f=i.files&&i.files[0];setTimeout(()=>i.remove(),0);if(f)cb(f)};i.addEventListener('change',done);i.addEventListener('cancel',()=>{window._picking=0;i.remove()});i.click()}
