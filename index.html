@@ -121,6 +121,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--surface);border:3px solid var(--accent)}
 select.in{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 22px) 52%,calc(100% - 16px) 52%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
 input[type=color]{flex:none}
+input[type=date].in,input[type=time].in{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:46px;text-align:left;line-height:1.3}
+input[type=date].in::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date].in::-webkit-calendar-picker-indicator{opacity:.55}
+label.f,.grid2>*,.grid3>*{min-width:0}
 #cols input[type=color]{width:38px;height:38px;border-radius:50%;padding:0;overflow:hidden}
 #cols input[type=color]::-webkit-color-swatch-wrapper{padding:0}#cols input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
 .pbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -364,6 +368,15 @@ select.in{text-overflow:ellipsis}
   .sheet.dragging .sheet-body{overflow:hidden}
 }
 
+/* ---------- confirm dialog ---------- */
+.cfm{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:20px}
+.cfm-bg{position:absolute;inset:0;background:rgba(60,30,45,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
+.cfm-box{position:relative;width:min(340px,100%);background:var(--surface);border-radius:22px;padding:22px 20px 18px;text-align:center;box-shadow:0 24px 60px -18px rgba(60,20,40,.45);transform:scale(.9);opacity:0;transition:transform .28s var(--ease),opacity .2s}
+.cfm.open .cfm-bg{opacity:1}.cfm.open .cfm-box{transform:none;opacity:1}
+.cfm-ic{width:52px;height:52px;border-radius:50%;margin:0 auto 10px;display:grid;place-items:center;font-size:24px;background:color-mix(in srgb,#e0526f 14%,var(--surface))}
+.cfm-box h3{font-size:19px;margin-bottom:6px}.cfm-box p{margin:0 0 18px;font-weight:600;color:var(--muted);line-height:1.4}
+.cfm-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn.danger-fill{background:#e0526f;border-color:transparent;color:#fff;box-shadow:0 6px 14px -8px #e0526f}
 /* ---------- toast / fx ---------- */
 .toasts{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translateX(-50%);z-index:200;display:grid;gap:8px;pointer-events:none}
 @media (min-width:821px){.toasts{bottom:28px}}
@@ -559,7 +572,15 @@ function openSheet(title,body,{foot='',wide=false,onMount,onClose}={}){
   return w;
 }
 function closeSheet(instant){if(!sheetEl)return;const w=sheetEl;sheetEl=null;w._onClose?.();if(instant){w.remove();return}w.classList.remove('open');const sh=$('.sheet',w);if(innerWidth<=820)sh.style.transform='translateY(100%)';setTimeout(()=>w.remove(),320)}
-function confirmSheet(msg,yes,label='Delete'){openSheet('Are you sure?',`<p style="margin:0;font-weight:600">${esc(msg)}</p>`,{foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="cfmYes">${esc(label)}</button>`,onMount:s=>{$('#cfmYes',s).onclick=()=>{closeSheet();yes()}}})}
+function confirmSheet(msg,yes,label='Delete',{keep=false,icon='🗑️'}={}){
+  $('.cfm')?.remove();const el=document.createElement('div');el.className='cfm';
+  el.innerHTML=`<div class="cfm-bg"></div><div class="cfm-box" role="alertdialog" aria-modal="true"><div class="cfm-ic">${icon}</div><h3>Are you sure?</h3><p>${esc(msg)}</p><div class="cfm-btns"><button class="btn" data-no>Cancel</button><button class="btn danger-fill" data-yes>${esc(label)}</button></div></div>`;
+  document.body.append(el);requestAnimationFrame(()=>el.classList.add('open'));
+  const close=()=>{el.classList.remove('open');document.removeEventListener('keydown',kd);setTimeout(()=>el.remove(),220)};
+  const kd=e=>{if(e.key==='Escape')close();if(e.key==='Enter'){e.preventDefault();el.querySelector('[data-yes]').click()}};document.addEventListener('keydown',kd);
+  el.addEventListener('click',e=>{if(e.target.closest('[data-no]')||e.target.classList.contains('cfm-bg'))close();if(e.target.closest('[data-yes]')){close();if(!keep)closeSheet();yes()}});
+  setTimeout(()=>el.querySelector('[data-no]')?.focus(),50);
+}
 
 /* bind inputs [name="path"] to an object */
 function bindForm(root,obj,onChange){
@@ -769,7 +790,7 @@ actions.customize=()=>{
     const hr=$('#hr',s);const re=()=>{hr.innerHTML=rowsHTML();save();render()};
     hr.addEventListener('input',e=>{const i=e.target.dataset.lbl;if(i!=null){b.headerRows[i].label=e.target.value;save();render()}});
     hr.addEventListener('change',e=>{const i=e.target.dataset.show;if(i!=null){b.headerRows[i].show=e.target.checked;save();render()}});
-    hr.addEventListener('click',e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;if(u!=null&&+u>0){const a=b.headerRows;[a[u-1],a[u]]=[a[u],a[u-1]];re()}if(r!=null){b.headerRows.splice(r,1);re()}});
+    hr.addEventListener('click',e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;if(u!=null&&+u>0){const a=b.headerRows;[a[u-1],a[u]]=[a[u],a[u-1]];re()}if(r!=null){confirmSheet(`Delete the “${b.headerRows[r].label}” row? Anything typed in it is removed from every column.`,()=>{b.headerRows.splice(r,1);re()},'Delete',{keep:true})}});
     $('#addRow',s).onclick=()=>{const v=$('#newRow',s).value.trim();if(!v)return;b.headerRows.push({id:'r'+uid(),label:v,show:true});$('#newRow',s).value='';re()};
   }});
 };
@@ -864,13 +885,13 @@ function studentSheet(s){
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
   onMount:sh=>{bindForm(sh,d);
     $('#ph',sh).onclick=()=>pickPhoto(url=>{d.photo=url;$('#ph .avatar',sh).style.backgroundImage=`url('${url}')`;$('#ph .avatar',sh).textContent=''});
-    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>{d.photo='';$('#ph .avatar',sh).style.backgroundImage='none'});
+    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>confirmSheet('Remove this photo? (It’s gone once you tap Save.)',()=>{d.photo='';const av=$('#ph .avatar',sh);av.style.backgroundImage='none';av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase()},'Remove',{keep:true,icon:'🖼️'}));
     $('#ok',sh).onclick=()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
       if(isNew){state.students.push(d);log(`Added student ${fullName(d)}`,'student')}else{Object.assign(s,d);log(`Updated ${fullName(s)}`,'student')}save();closeSheet();render()};
     if(!isNew){
       $('#del',sh).onclick=()=>confirmSheet(`Delete ${fullName(s)} and all their grades and notes? (Tip: “Moved away” keeps their records.)`,()=>{state.students=state.students.filter(x=>x!==s);Object.keys(state.grades).forEach(k=>k.endsWith('|'+s.id)&&delete state.grades[k]);state.notes=state.notes.filter(n=>n.sid!==s.id);log(`Deleted student ${fullName(s)}`,'student');save();render()});
       $('#nadd',sh).onclick=()=>{const t=$('#ntext',sh).value.trim();if(!t)return;state.notes.push({id:uid(),sid:s.id,t:Date.now(),tag:$('#ntag',sh).value,text:t});log(`Note for ${fullName(s)}: ${t.slice(0,60)}`,'note');save();studentSheet(s)};
-      $('#nlist',sh).onclick=e=>{const id=e.target.dataset.rmn;if(!id)return;state.notes=state.notes.filter(n=>n.id!==id);save();studentSheet(s)};
+      $('#nlist',sh).onclick=e=>{const id=e.target.closest('[data-rmn]')?.dataset.rmn;if(!id)return;confirmSheet('Delete this note?',()=>{state.notes=state.notes.filter(n=>n.id!==id);save();studentSheet(s)},'Delete',{keep:true})};
     }}});
 }
 function pickPhoto(cb){const f=$('#filePick');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file)return;cb(await shrinkImage(file,240));};f.click()}
@@ -1036,7 +1057,7 @@ actions.printBook=()=>{Object.assign(state.print,{source:'book',bookId:UI.bookId
 actions.pg=d=>{UI.printPage+=+d.d;drawPreview()};
 actions.psave=()=>{const n=$('#pname').value.trim()||`Layout ${state.printPresets.length+1}`;state.printPresets.push({name:n,cfg:{...state.print}});save();render();toast('Layout saved 💾')};
 actions.pload=d=>{state.print={...defaultPrint(),...state.printPresets[d.i].cfg};save();render()};
-actions.pdel=d=>{state.printPresets.splice(d.i,1);save();render()};
+actions.pdel=d=>confirmSheet(`Delete the saved layout “${state.printPresets[d.i]?.name}”?`,()=>{state.printPresets.splice(d.i,1);save();render()});
 actions.preset=()=>{const s=state.print.source,b=state.print.bookId;state.print={...defaultPrint(),source:s,bookId:b};save();render()};
 actions.pdf=async(d,el)=>{try{el.disabled=true;const doc=await makePDF();doc.save(pdfName());burst(el,10)}catch(e){toast('PDF failed: '+e.message)}finally{el.disabled=false}};
 actions.share=async(d,el)=>{try{el.disabled=true;const doc=await makePDF();const blob=doc.output('blob');const file=new File([blob],pdfName(),{type:'application/pdf'});
@@ -1059,7 +1080,7 @@ views.theme=()=>{const t=state.settings.theme;const all=[...Object.entries(PRESE
 after.theme=()=>bindForm($('#main'),state.settings.theme,()=>{state.settings.theme.preset='custom';applyTheme();save()});
 actions.usePreset=d=>{const p=d.k.startsWith('custom')?state.settings.customThemes[+d.k.slice(6)]:PRESETS[d.k];const t=state.settings.theme;Object.assign(t,JSON.parse(JSON.stringify(p)),{preset:d.k});delete t.name;applyTheme();save();render();burst($(`.preset[data-k="${d.k}"]`),10)};
 actions.saveTheme=()=>{const n=$('#tname').value.trim()||`My theme ${state.settings.customThemes.length+1}`;const t={...state.settings.theme,name:n};delete t.preset;state.settings.customThemes.push(t);state.settings.theme.preset='custom'+(state.settings.customThemes.length-1);save();render();toast('Theme saved 🎀')};
-actions.delTheme=d=>{state.settings.customThemes.splice(d.i,1);save();render()};
+actions.delTheme=d=>confirmSheet(`Delete your theme “${state.settings.customThemes[d.i]?.name}”?`,()=>{state.settings.customThemes.splice(d.i,1);save();render()});
 actions.copyTheme=(d,el)=>{const t={...state.settings.theme};delete t.preset;copyText(JSON.stringify(t,null,1),el)};
 actions.pasteTheme=()=>importSheet('theme');
 function applyThemeJSON(o){const t=state.settings.theme;for(const[k]of COLOR_FIELDS)if(/^#[0-9a-f]{6}$/i.test(o[k]||''))t[k]=o[k].toLowerCase();
@@ -1171,10 +1192,11 @@ after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());$$('.fold').fo
   $('#qv').oninput=e=>{state.settings.quickValues=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);save()};Sync.mount?.()};
 actions.activeTri=d=>{state.activeTri=d.id;save();render();toast(`${tri(d.id).name} is current — new pen color ✎`)};
 actions.addTri=()=>{state.trimesters.push({id:'t'+uid(),name:`Period ${state.trimesters.length+1}`,color:'#e08a3c'});save();render()};
-actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');state.trimesters.splice(d.i,1);if(state.activeTri===t.id)state.activeTri=state.trimesters[0].id;save();render()};
+actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');confirmSheet(`Delete “${t.name}”?`,()=>actions._rmTri(d))};
+actions._rmTri=d=>{const t=state.trimesters[d.i];state.trimesters.splice(d.i,1);if(state.activeTri===t.id)state.activeTri=state.trimesters[0].id;save();render()};
 actions.unarch=d=>{book(d.id).archived=false;save();render()};
 actions.backup=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
-actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore')}catch{toast('That file isn’t a Blossom backup')}};f.click()};
+actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
 actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;save();applyTheme();go('books')},'Erase');
 
 /* ---------- Passcode lock ---------- */
@@ -1248,7 +1270,7 @@ const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],p
 addEventListener('online',()=>{if(Sync.user&&Sync.dirty)Sync.push()});
 actions.signIn=()=>Sync.signIn();actions.signOut=()=>{Sync.auth.signOut();toast('Signed out — your class is still saved on this device')};actions.syncNow=()=>Sync.push();
 actions.saveFb=()=>{try{const o=parseAI($('#fbc').value);if(!o.apiKey||!o.projectId)throw new Error('Needs apiKey and projectId');localStorage.setItem('blossom.fbconfig',JSON.stringify(o));Sync.init().then(render);toast('Saved — now sign in ☁️')}catch(e){toast(e.message)}};
-actions.clearFb=()=>{localStorage.removeItem('blossom.fbconfig');location.reload()};
+actions.clearFb=()=>confirmSheet('Remove the sync setup from this device?',()=>{localStorage.removeItem('blossom.fbconfig');location.reload()},'Remove');
 
 /* ---------------- install (PWA) ---------------- */
 const Install={evt:null,
