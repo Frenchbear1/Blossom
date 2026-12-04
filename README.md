@@ -56,3 +56,11 @@ The app works right away without sync. Everything is saved on whichever device s
 9. Commit the change on GitHub. Then open the app and go to **Settings → Sync** → **Sign in with Google**. After she signs in on each device, everything stays in sync.
 
 How sync works: the newest save wins. If she grades on two devices at the exact same moment, the most recent change replaces the other one. **Settings → Backup** is always there as a safety net.
+
+## 3. End-to-end encryption (optional, recommended)
+In the app: **Settings → Sync across devices → Turn on encryption**.
+- A random key (AES-GCM-256) encrypts the whole class and every photo on the device *before* upload. Firebase only ever stores scrambled data, so neither Google nor the project owner can read it.
+- That key is locked two ways: by her password and by a 16-character recovery key (`XXXX-XXXX-XXXX-XXXX`), both stretched with PBKDF2-SHA256 (400k rounds).
+- Each device asks for the password once, then stays unlocked. Forgot the password? Use the recovery key, then set a new password. Devices that are already unlocked keep working.
+- She is only locked out for good if she loses the password **and** the recovery key **and** every unlocked device **and** every backup.
+- Backups can also be downloaded encrypted (Settings → Backup).

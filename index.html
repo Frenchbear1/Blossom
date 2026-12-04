@@ -1195,8 +1195,14 @@ actions.addTri=()=>{state.trimesters.push({id:'t'+uid(),name:`Period ${state.tri
 actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');confirmSheet(`Delete “${t.name}”?`,()=>actions._rmTri(d))};
 actions._rmTri=d=>{const t=state.trimesters[d.i];state.trimesters.splice(d.i,1);if(state.activeTri===t.id)state.activeTri=state.trimesters[0].id;save();render()};
 actions.unarch=d=>{book(d.id).archived=false;save();render()};
-actions.backup=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
-actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
+actions.backup=()=>{const plain=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
+  if(!(Sync.key&&Sync.crypt))return plain();
+  openSheet('Download a backup',`<div class="muted" style="font-weight:600">An encrypted backup can only be opened with your Blossom password or recovery key. A regular backup can be opened by anyone who gets the file.</div>`,
+    {foot:`<button class="btn" id="bp">Regular</button><button class="btn primary" id="be">🔐 Encrypted</button>`,onMount:sh=>{$('#bp',sh).onclick=()=>{closeSheet();plain()};
+      $('#be',sh).onclick=async()=>{closeSheet();const enc=await E2E.encStr(Sync.key,JSON.stringify(state));download(new Blob([JSON.stringify({blossomEncrypted:1,crypt:Sync.crypt,enc})],{type:'application/json'}),`Blossom backup ${todayISO()} (encrypted).json`)}}})};
+actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{let o=JSON.parse(await f.files[0].text());
+    if(o.blossomEncrypted){const r=await askSecret(o.crypt,{title:'Open encrypted backup',why:'This backup is encrypted. Enter the Blossom password (or recovery key) it was made with.'});if(!r)return;o=JSON.parse(await E2E.decStr(await E2E.importK(r.raw),o.enc))}
+    if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
 actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;save();applyTheme();go('books')},'Erase');
 
 /* ---------- Passcode lock ---------- */
@@ -1214,61 +1220,179 @@ actions.rmPin=()=>pinPad('Enter your passcode to remove it',async c=>{if((await 
 /* ======================================================================
    SYNC — Google sign-in + Firestore (private per account). Optional.
    ====================================================================== */
-const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,
+/* ======================================================================
+   END-TO-END ENCRYPTION — AES-GCM-256. A random data key encrypts the class;
+   that key is locked twice: by her password and by a recovery key. Only
+   locked copies ever leave the device, so neither Google nor the app owner
+   can read her data.
+   ====================================================================== */
+const E2E={ITER:400000,ALPH:'23456789ABCDEFGHJKLMNPQRSTUVWXYZ',
+  b64(buf){let s='';const a=new Uint8Array(buf);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)},
+  ub64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))},
+  rnd(n){return crypto.getRandomValues(new Uint8Array(n))},
+  newRecovery(){let s='';for(const b of this.rnd(16))s+=this.ALPH[b&31];return s.match(/.{4}/g).join('-')}, // 16 chars ≈ 80 bits
+  normRec(s){return String(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'')},
+  async kek(secret,salt,iter){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter||this.ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])},
+  async enc(key,bytes){const iv=this.rnd(12);return{iv:this.b64(iv),ct:this.b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes))}},
+  async dec(key,o){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:this.ub64(o.iv)},key,this.ub64(o.ct)))},
+  importK(raw){return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])},
+  async encStr(key,str){return this.enc(key,new TextEncoder().encode(str))},
+  async decStr(key,o){return new TextDecoder().decode(await this.dec(key,o))},
+  async create(password){const raw=this.rnd(32),recovery=this.newRecovery();const crypt=await this.rewrap({v:1,iter:this.ITER},raw,{password,recovery});return{crypt,raw,recovery}},
+  async rewrap(crypt,raw,{password,recovery}){const c={...crypt,iter:crypt.iter||this.ITER};
+    if(password){const sp=this.rnd(16);c.sp=this.b64(sp);c.wp=await this.enc(await this.kek(password,sp,c.iter),raw)}
+    if(recovery){const sr=this.rnd(16);c.sr=this.b64(sr);c.wr=await this.enc(await this.kek(this.normRec(recovery),sr,c.iter),raw)}return c},
+  async unlock(crypt,secret,kind){const r=kind==='r';const k=await this.kek(r?this.normRec(secret):secret,this.ub64(r?crypt.sr:crypt.sp),crypt.iter);return this.dec(k,r?crypt.wr:crypt.wp)} // throws if wrong
+};
+const pwOK=p=>String(p||'').length>=8;
+
+/* Ask for the password (or recovery key). Resolves {raw, kind} or null if dismissed. */
+function askSecret(crypt,{title='Unlock your class',why='Your class is encrypted. Enter your Blossom password to open it on this device.'}={}){
+  return new Promise(res=>{let done=false;
+    const body=r=>`<div class="muted" style="font-weight:600">${why}</div>${r?`<label class="f"><span>Recovery key</span><input class="in" id="sec" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="letter-spacing:.08em;font-family:ui-monospace,Menlo,monospace"></label>`
+      :`<label class="f"><span>Password</span><input class="in" id="sec" type="password" autocomplete="current-password" placeholder="Your Blossom password"></label>`}
+      <div id="err" class="small" style="color:#c4405a;font-weight:700;min-height:1.2em"></div>
+      <button class="btn ghost sm" id="sw" style="justify-self:start">${r?'Use my password instead':'Forgot your password? Use your recovery key'}</button>`;
+    let mode='p';
+    openSheet(title,body(false),{foot:`<button class="btn" data-close>Not now</button><button class="btn primary" id="go">🔓 Unlock</button>`,
+      onClose:()=>{if(!done){done=true;res(null)}},
+      onMount:sh=>{const wire=()=>{const inp=$('#sec',sh);setTimeout(()=>inp.focus(),300);inp.onkeydown=e=>{if(e.key==='Enter')$('#go',sh).click()};
+          $('#sw',sh).onclick=()=>{mode=mode==='p'?'r':'p';$('.sheet-body',sh).innerHTML=body(mode==='r');wire()}};wire();
+        $('#go',sh).onclick=async()=>{const v=$('#sec',sh).value;if(!v)return;const go=$('#go',sh);go.disabled=true;go.textContent='Checking…';
+          try{const raw=await E2E.unlock(crypt,v,mode);done=true;closeSheet();res({raw,kind:mode})}
+          catch{$('#err',sh).textContent=mode==='r'?'That recovery key doesn’t match.':'That password doesn’t match.';$('.sheet',sh.closest?.('.sheet-wrap')||document)?.classList.add('shake');setTimeout(()=>$('.sheet')?.classList.remove('shake'),400);go.disabled=false;go.textContent='🔓 Unlock'}}}});
+  })}
+/* Choose a new password. Resolves the password or null. */
+function askNewPassword(title='Choose a password',why=''){
+  return new Promise(res=>{let done=false;
+    openSheet(title,`${why?`<div class="muted" style="font-weight:600">${why}</div>`:''}<label class="f"><span>Password (8+ characters)</span><input class="in" id="p1" type="password" autocomplete="new-password"></label>
+      <label class="f"><span>Type it again</span><input class="in" id="p2" type="password" autocomplete="new-password"></label><div id="err" class="small" style="color:#c4405a;font-weight:700;min-height:1.2em"></div>`,
+    {foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Continue</button>`,onClose:()=>{if(!done){done=true;res(null)}},
+     onMount:sh=>{setTimeout(()=>$('#p1',sh).focus(),300);$('#p2',sh).onkeydown=e=>{if(e.key==='Enter')$('#ok',sh).click()};
+       $('#ok',sh).onclick=()=>{const a=$('#p1',sh).value,b=$('#p2',sh).value;if(!pwOK(a))return $('#err',sh).textContent='Use at least 8 characters.';if(a!==b)return $('#err',sh).textContent='Those don’t match.';done=true;closeSheet();res(a)}}})})}
+/* Show a recovery key until she confirms she saved it. */
+function showRecovery(rec){return new Promise(res=>{let done=false;
+  openSheet('Save your recovery key',`<div class="muted" style="font-weight:600">If you ever forget your password, this key unlocks your class instead. Nobody else has it — not Google, not the app's maker.</div>
+    <div style="text-align:center;font:800 26px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;padding:18px 8px;background:var(--surface2);border-radius:16px;user-select:all;-webkit-user-select:all" id="rk">${esc(rec)}</div>
+    <div class="grid2" style="grid-template-columns:1fr 1fr"><button class="btn" id="cp">📋 Copy</button><button class="btn" id="dl">⬇️ Save as file</button></div>
+    <div class="muted small">Good places: a photo in your phone, a note in your desk, or your password manager.</div>
+    <label class="switch">I saved my recovery key <input type="checkbox" class="tg" id="ok1"></label>`,
+  {foot:`<button class="btn primary" id="done" disabled>Done</button>`,onClose:()=>{if(!done){done=true;res()}},onMount:sh=>{
+    $('#cp',sh).onclick=e=>copyText(rec,e.currentTarget);
+    $('#dl',sh).onclick=()=>download(new Blob([`Blossom Gradebook recovery key\n\n${rec}\n\nUse this if you forget your Blossom password.\nKeep it somewhere safe and private.\n`],{type:'text/plain'}),'Blossom recovery key.txt');
+    $('#ok1',sh).onchange=e=>{$('#done',sh).disabled=!e.target.checked};$('#done',sh).onclick=()=>{done=true;closeSheet();res()}}})})}
+
+/* ======================================================================
+   SYNC — Google sign-in + Firestore (private per account). Optional.
+   ====================================================================== */
+const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,key:null,raw:null,crypt:null,seen:false,last:undefined,
   config(){return FIREBASE_CONFIG||JSON.parse(localStorage.getItem('blossom.fbconfig')||'null')},
   pill(){if(!this.config())return`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ Sync is off</button>`;
-    return this.user?`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ ${esc(this.status||'Synced')}</button>`:`<button class="chip" data-action="signIn" style="width:100%;justify-content:center">🔐 Sign in with Google</button>`},
+    return this.user?`<button class="chip" data-go="settings" style="width:100%;justify-content:center">${this.crypt?'🔐':'☁️'} ${esc(this.status||'Synced')}</button>`:`<button class="chip" data-action="signIn" style="width:100%;justify-content:center">🔐 Sign in with Google</button>`},
   panel(){const c=this.config();
     if(!c)return`<div class="muted small">Sign in with Google to keep your class on every device (phone, iPad, school computer). This needs a one-time setup by whoever made this app for you — paste the Firebase config here if you have it.</div><textarea class="in" id="fbc" rows="4" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}' style="margin-top:8px"></textarea><button class="btn" data-action="saveFb" style="margin-top:8px">Save config</button>`;
     if(!this.user)return`<div class="muted small" style="margin-bottom:8px">Sign in and your grades, students, photos and theme follow you to every device. Only your Google account can read them.</div><button class="btn primary" data-action="signIn">🔐 Sign in with Google</button>${FIREBASE_CONFIG?'':' <button class="btn ghost sm" data-action="clearFb">Remove config</button>'}`;
-    return`<div class="row">${this.user.photoURL?`<span class="avatar" style="background-image:url('${esc(this.user.photoURL)}')"></span>`:''}<div class="grow"><b>${esc(this.user.displayName||this.user.email)}</b><div class="muted small">${esc(this.status)}</div></div><button class="btn sm" data-action="syncNow">Sync now</button><button class="btn sm" data-action="signOut">Sign out</button></div>`},
+    const enc=this.crypt?(this.key?`<div class="row wrap" style="gap:8px"><span class="pill" style="background:var(--good);color:var(--text)">🔐 Encrypted ✓</span><span class="muted small grow">Only your password or recovery key can read your class — not Google, not the app's maker.</span></div>
+        <div class="row wrap" style="margin-top:10px;gap:8px"><button class="btn sm" data-action="e2ePass">Change password</button><button class="btn sm" data-action="e2eRec">New recovery key</button><button class="btn sm" data-action="e2eLock">Lock this device</button><button class="btn sm danger" data-action="e2eOff">Turn off</button></div>`
+      :`<div class="row wrap" style="gap:8px"><span class="pill" style="background:var(--mid);color:var(--text)">🔒 Locked on this device</span><button class="btn sm primary" data-action="e2eUnlock">🔓 Unlock</button></div>`)
+      :`<div class="muted small" style="margin-bottom:8px">Scramble your class with a password before it leaves this device, so nobody else can read it — not Google, not the app's maker. You'll get a recovery key in case you forget the password.</div><button class="btn primary sm" data-action="e2eOn">🔐 Turn on encryption</button>`;
+    return`<div class="row">${this.user.photoURL?`<span class="avatar" style="background-image:url('${esc(this.user.photoURL)}')"></span>`:''}<div class="grow" style="min-width:0"><b>${esc(this.user.displayName||this.user.email)}</b><div class="muted small">${esc(this.status)}</div></div><button class="btn sm" data-action="syncNow">Sync now</button><button class="btn sm" data-action="signOut">Sign out</button></div>
+      <div class="card inset" style="margin-top:12px;background:var(--surface2);border:0"><b style="display:block;margin-bottom:8px">End-to-end encryption</b>${enc}</div>`},
   async init(){const c=this.config();if(!c)return;try{
     const v='10.12.2';await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);await Promise.all([loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-auth-compat.js`),loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore-compat.js`)]);
     if(!firebase.apps.length)firebase.initializeApp(c);this.auth=firebase.auth();this.db=firebase.firestore();
     try{this.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
     this.auth.getRedirectResult().catch(e=>toast('Sign-in: '+e.message));
-    this.auth.onAuthStateChanged(u=>{this.user=u;this.stop();if(u)this.start();renderShell();if(UI.view==='settings')render()});this.ready=true}catch(e){console.warn(e);this.status='Sync unavailable'}},
+    this.auth.onAuthStateChanged(async u=>{this.user=u;this.stop();if(u){await this.loadKey();this.start()}renderShell();if(UI.view==='settings')render()});this.ready=true}catch(e){console.warn(e);this.status='Sync unavailable'}},
   async signIn(){if(!this.ready){await this.init();if(!this.ready)return toast('Sync is not set up yet')}const p=new firebase.auth.GoogleAuthProvider();
     try{await this.auth.signInWithPopup(p)}catch(e){if(/popup|operation-not-supported|web-storage/i.test(e.code||e.message))await this.auth.signInWithRedirect(p);else toast(e.message)}},
+  // ----- data key on this device -----
+  keyName(){return'blossom.k.'+this.user.uid},
+  async loadKey(){const k=localStorage.getItem(this.keyName());if(k){try{this.raw=E2E.ub64(k);this.key=await E2E.importK(this.raw)}catch{this.forgetKey()}}},
+  async setKey(raw){this.raw=raw;this.key=await E2E.importK(raw);localStorage.setItem(this.keyName(),E2E.b64(raw))},
+  forgetKey(){this.key=null;this.raw=null;if(this.user)localStorage.removeItem(this.keyName())},
+  restart(){this.stop();this.seen=false;this.last=undefined;this.start()},
   stop(){this.unsub.forEach(f=>f());this.unsub=[]},
   ref(){return this.db.collection('users').doc(this.user.uid)},
   strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{x.photo=x.photo?'@':''});return s},
   hasData(o){return!!(o.students?.length||o.books?.length)},
   applyCloud(d){const photos={};state.students.forEach(s=>photos[s.id]=s.photo);const inc=JSON.parse(d.state);inc.students.forEach(s=>{if(s.photo==='@')s.photo=photos[s.id]||this.photoCache[s.id]||''});
     this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')},
-  start(){this.status='Connecting…';const uid=this.user.uid;let first=localStorage.getItem('blossom.syncedUid')!==uid;
-    this.unsub.push(this.ref().onSnapshot(snap=>{const d=snap.data();
-      if(first){ // first time this device links to this Google account: never silently overwrite either side
-        if(!d){first=false;localStorage.setItem('blossom.syncedUid',uid);this.push();return}
-        const cloud=JSON.parse(d.state);
-        if(!this.hasData(state)||!this.hasData(cloud)){first=false;localStorage.setItem('blossom.syncedUid',uid);if(this.hasData(cloud)||!this.hasData(state))this.applyCloud(d);else this.push();return}
-        if(this._asking)return;this._asking=true;
-        openSheet('Which class should we keep?',`<p style="margin:0;font-weight:600">This device and your Google account both have a class saved.</p>
-          <div class="card" style="background:var(--surface2);border:0"><b>☁️ Google account</b><div class="muted small">${cloud.students.length} students · ${cloud.books.length} gradebooks · saved ${fmtLong(d.updatedAt)}</div></div>
-          <div class="card" style="background:var(--surface2);border:0"><b>📱 This device</b><div class="muted small">${state.students.length} students · ${state.books.length} gradebooks</div></div>
-          <div class="muted small">The one you don't pick is replaced. Tip: download a backup in Settings first if you're unsure.</div>`,
-          {foot:`<button class="btn" id="useDev">Keep this device</button><button class="btn primary" id="useCloud">Use Google account</button>`,onClose:()=>{this._asking=false},onMount:sh=>{
-            const done=()=>{first=false;this._asking=false;localStorage.setItem('blossom.syncedUid',uid);localStorage.removeItem('blossom.photosSent')};
-            $('#useCloud',sh).onclick=()=>{done();closeSheet();this.applyCloud(d);toast('Loaded your class from Google ☁️')};
-            $('#useDev',sh).onclick=()=>{done();closeSheet();state.updatedAt=Date.now();save(true);this.push();toast('Saved this device to your Google account ☁️')}}});
-        return}
-      if(!d){this.push();return}
-      if(d.device===DEVICE&&d.updatedAt===state.updatedAt){this.dirty=false;this.setStatus('Synced ✓');return}
-      if(d.updatedAt>state.updatedAt)this.applyCloud(d);
-      else if(state.updatedAt>d.updatedAt)this.push()},e=>this.setStatus('Offline — saved here')));
-    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>{let ch=false;const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');
-      q.docChanges().forEach(c=>{const s=student(c.doc.id);const p=c.doc.data().d||'';if(c.type!=='removed'){sent[c.doc.id]=p?hashStr(p):0;this.photoCache[c.doc.id]=p}if(s&&c.type!=='removed'&&s.photo!==p){s.photo=p;ch=true}});
-      localStorage.setItem('blossom.photosSent',JSON.stringify(sent));if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}}))},
+  async askUnlock(){if(this._unlocking||!this.crypt)return;this._unlocking=true;try{
+      const r=await askSecret(this.crypt);if(!r){this.setStatus('Locked — tap to unlock');return}
+      await this.setKey(r.raw);toast('Unlocked 🔓');
+      if(r.kind==='r'){const p=await askNewPassword('Set a new password','You used your recovery key. Pick a new password so you can unlock next time.');
+        if(p)this._pendingPw=p} // applied once this device has the class
+      this.restart()}finally{this._unlocking=false}},
+  async withLock(fn){this._cryptLock=true;try{await fn()}finally{this._cryptLock=false;this.drain()}},
+  start(){this.status='Connecting…';this.seen=false;
+    this.unsub.push(this.ref().onSnapshot(snap=>{this.last=snap.data()||null;this.seen=true;this.drain()},e=>this.setStatus('Offline — saved here')));
+    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>this.onPhotos(q.docChanges())))},
+  async drain(){if(this._busy){this._again=true;return}this._busy=true;try{do{this._again=false;await this.process(this.last)}while(this._again)}catch(e){console.warn(e)}finally{this._busy=false}},
+  async process(d){const uid=this.user.uid;if(this._cryptLock||d===undefined)return;
+    if(d&&this._pushedAt&&d.updatedAt<this._pushedAt)return; // stale echo from before our own last save
+    this.crypt=d?.crypt||null;
+    if(this.crypt&&!this.key){this.setStatus('Locked — tap to unlock');if(UI.view==='settings'&&!sheetEl)render();this.askUnlock();return}
+    if(!this.crypt&&this.key&&d){this.forgetKey();localStorage.removeItem('blossom.photosSent')} // turned off on another device
+    let str=null;
+    if(d){try{str=d.enc?await E2E.decStr(this.key,d.enc):d.state}catch{this.forgetKey();this.setStatus('Locked — tap to unlock');this.askUnlock();return}}
+    const dd=d&&str!=null?{...d,state:str}:null;
+    await this.reconcile(dd,uid);
+    if(this._pendingPw&&this.key&&this.crypt&&localStorage.getItem('blossom.syncedUid')===uid&&!this._asking){const p=this._pendingPw;this._pendingPw=null;
+      this.crypt=await E2E.rewrap(this.crypt,this.raw,{password:p});await this.push();toast('New password saved 🔐')}},
+  async reconcile(dd,uid){
+    let first=localStorage.getItem('blossom.syncedUid')!==uid;
+    if(first){ // first time this device links to this Google account: never silently overwrite either side
+      if(!dd){localStorage.setItem('blossom.syncedUid',uid);return this.push(true)}
+      const cloud=JSON.parse(dd.state);
+      if(!this.hasData(state)||!this.hasData(cloud)){localStorage.setItem('blossom.syncedUid',uid);if(this.hasData(cloud)||!this.hasData(state))this.applyCloud(dd);else this.push(true);return}
+      if(this._asking)return;this._asking=true;
+      openSheet('Which class should we keep?',`<p style="margin:0;font-weight:600">This device and your Google account both have a class saved.</p>
+        <div class="card" style="background:var(--surface2);border:0"><b>☁️ Google account</b><div class="muted small">${cloud.students.length} students · ${cloud.books.length} gradebooks · saved ${fmtLong(dd.updatedAt)}</div></div>
+        <div class="card" style="background:var(--surface2);border:0"><b>📱 This device</b><div class="muted small">${state.students.length} students · ${state.books.length} gradebooks</div></div>
+        <div class="muted small">The one you don't pick is replaced. Tip: download a backup in Settings first if you're unsure.</div>`,
+        {foot:`<button class="btn" id="useDev">Keep this device</button><button class="btn primary" id="useCloud">Use Google account</button>`,onClose:()=>{this._asking=false},onMount:sh=>{
+          const done=()=>{this._asking=false;localStorage.setItem('blossom.syncedUid',uid);localStorage.removeItem('blossom.photosSent')};
+          $('#useCloud',sh).onclick=()=>{done();closeSheet();this.applyCloud(dd);toast('Loaded your class from Google ☁️')};
+          $('#useDev',sh).onclick=()=>{done();closeSheet();state.updatedAt=Date.now();save(true);this.push(true);toast('Saved this device to your Google account ☁️')}}});
+      return}
+    if(!dd)return this.push(true);
+    if(dd.device===DEVICE&&dd.updatedAt===state.updatedAt){this.dirty=false;this.setStatus(this.crypt?'Synced 🔐':'Synced ✓');return}
+    if(dd.updatedAt>state.updatedAt)this.applyCloud(dd);
+    else if(state.updatedAt>dd.updatedAt)this.push(true)},
+  async onPhotos(changes){let ch=false;const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');
+    for(const c of changes){if(c.type==='removed')continue;const v=c.doc.data();let p='';
+      if(v.e){if(!this.key)continue;try{p=await E2E.decStr(this.key,v.e)}catch{continue}}else p=v.d||'';
+      sent[c.doc.id]=p?hashStr(p):0;this.photoCache[c.doc.id]=p;const s=student(c.doc.id);if(s&&s.photo!==p){s.photo=p;ch=true}}
+    localStorage.setItem('blossom.photosSent',JSON.stringify(sent));if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}},
   schedule(){this.dirty=true;if(!this.user||this.applying)return;this.setStatus('Saving…');clearTimeout(this.pushTimer);this.pushTimer=setTimeout(()=>this.push(),1200)},
-  async push(){if(!this.user)return;try{const st=this.strip();await this.ref().set({state:JSON.stringify(st),updatedAt:state.updatedAt,device:DEVICE});
+  async push(){if(!this.user||!this.seen)return;
+    if(this.crypt&&!this.key){this.setStatus('Locked — tap to unlock');return} // never overwrite encrypted data with plain data
+    try{const body=JSON.stringify(this.strip());const doc={updatedAt:state.updatedAt,device:DEVICE};
+      if(this.key&&this.crypt){doc.enc=await E2E.encStr(this.key,body);doc.crypt=this.crypt}else doc.state=body;
+      await this.ref().set(doc);this._pushedAt=doc.updatedAt;
       const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');const batch=this.db.batch();let n=0;
-      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]===undefined&&!h)continue;if(sent[s.id]!==h){batch.set(this.ref().collection('photos').doc(s.id),{d:s.photo||''});sent[s.id]=h;n++}}
+      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]===undefined&&!h)continue;if(sent[s.id]!==h){
+        batch.set(this.ref().collection('photos').doc(s.id),this.key&&this.crypt&&s.photo?{e:await E2E.encStr(this.key,s.photo)}:{d:s.photo||''});sent[s.id]=h;n++}}
       for(const id in sent)if(!student(id)){batch.delete(this.ref().collection('photos').doc(id));delete sent[id];n++}
-      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.dirty=false;this.setStatus('Synced ✓')}catch(e){this.setStatus('Offline — saved here')}},
+      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.dirty=false;this.setStatus(this.crypt?'Synced 🔐':'Synced ✓')}catch(e){console.warn(e);this.setStatus('Offline — saved here')}},
   setStatus(s){this.status=s;$$('.sync-pill').forEach(el=>el.innerHTML=this.pill())}
 };
 addEventListener('online',()=>{if(Sync.user&&Sync.dirty)Sync.push()});
-actions.signIn=()=>Sync.signIn();actions.signOut=()=>{Sync.auth.signOut();toast('Signed out — your class is still saved on this device')};actions.syncNow=()=>Sync.push();
+actions.signIn=()=>Sync.signIn();
+actions.signOut=()=>confirmSheet('Sign out on this device? Your class stays saved here.',()=>{Sync.forgetKey();Sync.auth.signOut();toast('Signed out — your class is still saved on this device')},'Sign out',{icon:'👋'});
+actions.syncNow=()=>Sync.push();
+actions.e2eUnlock=()=>Sync.askUnlock();
+actions.e2eOn=async()=>{
+  const p=await askNewPassword('Turn on encryption','Pick a password you’ll remember. You type it once on each new device — this one stays unlocked.');if(!p)return;
+  toast('Encrypting… 🔐');const{crypt,raw,recovery}=await E2E.create(p);
+  await Sync.withLock(async()=>{await Sync.setKey(raw);Sync.crypt=crypt;localStorage.removeItem('blossom.photosSent');state.updatedAt=Date.now();save(true);await Sync.push()});
+  render();await showRecovery(recovery);toast('Encryption is on 🔐');burst($('main'),14,['🔐','💗','✨'])};
+actions.e2ePass=async()=>{const p=await askNewPassword('Change password');if(!p)return;await Sync.withLock(async()=>{Sync.crypt=await E2E.rewrap(Sync.crypt,Sync.raw,{password:p});state.updatedAt=Date.now();save(true);await Sync.push()});toast('Password changed 🔐')};
+actions.e2eRec=()=>confirmSheet('Make a new recovery key? Your old one will stop working.',async()=>{const r=E2E.newRecovery();await Sync.withLock(async()=>{Sync.crypt=await E2E.rewrap(Sync.crypt,Sync.raw,{recovery:r});state.updatedAt=Date.now();save(true);await Sync.push()});await showRecovery(r)},'Make new key',{icon:'🔑',keep:true});
+actions.e2eLock=()=>confirmSheet('Lock this device? You’ll need your password to sync here again. Your class stays on this device.',()=>{Sync.forgetKey();Sync.restart();render()},'Lock',{icon:'🔒'});
+actions.e2eOff=()=>confirmSheet('Turn off encryption? Your class will be stored in your Google account without the extra password protection.',async()=>{await Sync.withLock(async()=>{Sync.crypt=null;Sync.forgetKey();localStorage.removeItem('blossom.photosSent');state.updatedAt=Date.now();save(true);await Sync.push()});render();toast('Encryption is off')},'Turn off',{icon:'🔓'});
 actions.saveFb=()=>{try{const o=parseAI($('#fbc').value);if(!o.apiKey||!o.projectId)throw new Error('Needs apiKey and projectId');localStorage.setItem('blossom.fbconfig',JSON.stringify(o));Sync.init().then(render);toast('Saved — now sign in ☁️')}catch(e){toast(e.message)}};
 actions.clearFb=()=>confirmSheet('Remove the sync setup from this device?',()=>{localStorage.removeItem('blossom.fbconfig');location.reload()},'Remove');
 
