@@ -392,7 +392,7 @@ const defaultPrint=()=>({source:'blank',bookId:'',triId:'',paper:'letter',orient
   showHeader:true,titleH:62,hTitle:78,hRow:22,rowH:0,nameW:165,fontSize:10,colorMode:'soft',numbers:true,photos:false,stripes:true,footer:true,
   fillNames:true,fillHeader:true,fillGrades:false,inkGrades:true,radius:8,subjectLabel:'Subject',standardLabel:'Standard'});
 const defaultState=()=>({
-  version:1,updatedAt:Date.now(),
+  version:1,updatedAt:0,
   profile:{teacher:'',school:'',grade:'Kindergarten',year:''},
   trimesters:[{id:'t1',name:'Trimester 1',color:'#e0559a'},{id:'t2',name:'Trimester 2',color:'#7c5cc9'},{id:'t3',name:'Trimester 3',color:'#1e9c8c'}],
   activeTri:'t1',students:[],books:[],grades:{},notes:[],log:[],
@@ -1116,7 +1116,7 @@ actions.rmPin=()=>pinPad('Enter your passcode to remove it',async c=>{if((await 
 /* ======================================================================
    SYNC — Google sign-in + Firestore (private per account). Optional.
    ====================================================================== */
-const Sync={user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,
+const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,
   config(){return FIREBASE_CONFIG||JSON.parse(localStorage.getItem('blossom.fbconfig')||'null')},
   pill(){if(!this.config())return`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ Sync is off</button>`;
     return this.user?`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ ${esc(this.status||'Synced')}</button>`:`<button class="chip" data-action="signIn" style="width:100%;justify-content:center">🔐 Sign in with Google</button>`},
@@ -1135,22 +1135,41 @@ const Sync={user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:fal
   stop(){this.unsub.forEach(f=>f());this.unsub=[]},
   ref(){return this.db.collection('users').doc(this.user.uid)},
   strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{x.photo=x.photo?'@':''});return s},
-  start(){this.status='Connecting…';
+  hasData(o){return!!(o.students?.length||o.books?.length)},
+  applyCloud(d){const photos={};state.students.forEach(s=>photos[s.id]=s.photo);const inc=JSON.parse(d.state);inc.students.forEach(s=>{if(s.photo==='@')s.photo=photos[s.id]||this.photoCache[s.id]||''});
+    this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')},
+  start(){this.status='Connecting…';const uid=this.user.uid;let first=localStorage.getItem('blossom.syncedUid')!==uid;
     this.unsub.push(this.ref().onSnapshot(snap=>{const d=snap.data();
-      if(!d){this.push(true);return}
-      if(d.device===DEVICE&&d.updatedAt===state.updatedAt){this.setStatus('Synced ✓');return}
-      if(d.updatedAt>state.updatedAt){const photos={};state.students.forEach(s=>photos[s.id]=s.photo);const inc=JSON.parse(d.state);inc.students.forEach(s=>{if(s.photo==='@')s.photo=photos[s.id]||''});
-        this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')}
-      else if(state.updatedAt>d.updatedAt)this.push(true)},e=>this.setStatus('Offline — saved here')));
-    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>{let ch=false;q.docChanges().forEach(c=>{const s=student(c.doc.id);if(s&&c.type!=='removed'&&s.photo!==c.doc.data().d){s.photo=c.doc.data().d;ch=true}});if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}}))},
-  schedule(){if(!this.user||this.applying)return;this.setStatus('Saving…');clearTimeout(this.pushTimer);this.pushTimer=setTimeout(()=>this.push(),1200)},
+      if(first){ // first time this device links to this Google account: never silently overwrite either side
+        if(!d){first=false;localStorage.setItem('blossom.syncedUid',uid);this.push();return}
+        const cloud=JSON.parse(d.state);
+        if(!this.hasData(state)||!this.hasData(cloud)){first=false;localStorage.setItem('blossom.syncedUid',uid);if(this.hasData(cloud)||!this.hasData(state))this.applyCloud(d);else this.push();return}
+        if(this._asking)return;this._asking=true;
+        openSheet('Which class should we keep?',`<p style="margin:0;font-weight:600">This device and your Google account both have a class saved.</p>
+          <div class="card" style="background:var(--surface2);border:0"><b>☁️ Google account</b><div class="muted small">${cloud.students.length} students · ${cloud.books.length} gradebooks · saved ${fmtLong(d.updatedAt)}</div></div>
+          <div class="card" style="background:var(--surface2);border:0"><b>📱 This device</b><div class="muted small">${state.students.length} students · ${state.books.length} gradebooks</div></div>
+          <div class="muted small">The one you don't pick is replaced. Tip: download a backup in Settings first if you're unsure.</div>`,
+          {foot:`<button class="btn" id="useDev">Keep this device</button><button class="btn primary" id="useCloud">Use Google account</button>`,onClose:()=>{this._asking=false},onMount:sh=>{
+            const done=()=>{first=false;this._asking=false;localStorage.setItem('blossom.syncedUid',uid);localStorage.removeItem('blossom.photosSent')};
+            $('#useCloud',sh).onclick=()=>{done();closeSheet();this.applyCloud(d);toast('Loaded your class from Google ☁️')};
+            $('#useDev',sh).onclick=()=>{done();closeSheet();state.updatedAt=Date.now();save(true);this.push();toast('Saved this device to your Google account ☁️')}}});
+        return}
+      if(!d){this.push();return}
+      if(d.device===DEVICE&&d.updatedAt===state.updatedAt){this.dirty=false;this.setStatus('Synced ✓');return}
+      if(d.updatedAt>state.updatedAt)this.applyCloud(d);
+      else if(state.updatedAt>d.updatedAt)this.push()},e=>this.setStatus('Offline — saved here')));
+    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>{let ch=false;const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');
+      q.docChanges().forEach(c=>{const s=student(c.doc.id);const p=c.doc.data().d||'';if(c.type!=='removed'){sent[c.doc.id]=p?hashStr(p):0;this.photoCache[c.doc.id]=p}if(s&&c.type!=='removed'&&s.photo!==p){s.photo=p;ch=true}});
+      localStorage.setItem('blossom.photosSent',JSON.stringify(sent));if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}}))},
+  schedule(){this.dirty=true;if(!this.user||this.applying)return;this.setStatus('Saving…');clearTimeout(this.pushTimer);this.pushTimer=setTimeout(()=>this.push(),1200)},
   async push(){if(!this.user)return;try{const st=this.strip();await this.ref().set({state:JSON.stringify(st),updatedAt:state.updatedAt,device:DEVICE});
       const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');const batch=this.db.batch();let n=0;
-      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]!==h){batch.set(this.ref().collection('photos').doc(s.id),{d:s.photo||''});sent[s.id]=h;n++}}
+      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]===undefined&&!h)continue;if(sent[s.id]!==h){batch.set(this.ref().collection('photos').doc(s.id),{d:s.photo||''});sent[s.id]=h;n++}}
       for(const id in sent)if(!student(id)){batch.delete(this.ref().collection('photos').doc(id));delete sent[id];n++}
-      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.setStatus('Synced ✓')}catch(e){this.setStatus('Offline — saved here')}},
+      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.dirty=false;this.setStatus('Synced ✓')}catch(e){this.setStatus('Offline — saved here')}},
   setStatus(s){this.status=s;$$('.sync-pill').forEach(el=>el.innerHTML=this.pill())}
 };
+addEventListener('online',()=>{if(Sync.user&&Sync.dirty)Sync.push()});
 actions.signIn=()=>Sync.signIn();actions.signOut=()=>{Sync.auth.signOut();toast('Signed out — your class is still saved on this device')};actions.syncNow=()=>Sync.push();
 actions.saveFb=()=>{try{const o=parseAI($('#fbc').value);if(!o.apiKey||!o.projectId)throw new Error('Needs apiKey and projectId');localStorage.setItem('blossom.fbconfig',JSON.stringify(o));Sync.init().then(render);toast('Saved — now sign in ☁️')}catch(e){toast(e.message)}};
 actions.clearFb=()=>{localStorage.removeItem('blossom.fbconfig');location.reload()};
