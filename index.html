@@ -513,7 +513,7 @@ const DEVICE=localStorage.getItem('blossom.device')||(()=>{const d=uid();localSt
 const DEFAULT_HROWS=()=>[{id:'title',label:'Assessment',show:true,builtin:true},{id:'date',label:'Date',show:true,builtin:true},{id:'points',label:'Points',show:true,builtin:true}];
 const defaultPrint=()=>({source:'blank',bookId:'',triId:'',paper:'letter',orient:'portrait',margin:24,cols:12,extraRows:3,blankRows:24,
   showHeader:true,titleH:62,hTitle:78,hRow:22,rowH:0,nameW:165,fontSize:10,colorMode:'soft',numbers:true,photos:false,stripes:true,footer:true,
-  fillNames:true,fillHeader:true,fillGrades:false,inkGrades:true,radius:8,smartFit:true,subjectLabel:'Subject',standardLabel:'Standard'});
+  fillNames:true,fillHeader:true,fillGrades:false,inkGrades:true,radius:8,smartFit:true,smartCols:true,subjectLabel:'Subject',standardLabel:'Standard'});
 const defaultState=()=>({
   version:1,updatedAt:0,
   profile:{teacher:'',school:'',grade:'Kindergarten',year:''},
@@ -1128,13 +1128,27 @@ function printLayout(p){
   const as=b&&p.fillHeader?b.assessments:[];const cpp=Math.max(1,+p.cols||1);
   const colPages=Math.max(1,Math.ceil(as.length/cpp));
   const tableX=m,tableW=W-2*m;const nameW=clamp(+p.nameW,60,tableW*.6);const colW=(tableW-nameW)/cpp;
+  // smart column widths: columns with longer assessment names get more room, short ones (or blank ones) give some back
+  const colLayout=cp=>{const avail=tableW-nameW,ws=Array(cpp).fill(colW);
+    if(p.smartCols!==false&&as.length){const mc=document.createElement('canvas').getContext('2d'),tsz=fs+.5,pad=2.5;
+      const meas=(t,sz)=>{mc.font=`bold ${sz}px Helvetica, Arial, sans-serif`;return mc.measureText(t).width};
+      const maxL=Math.max(1,Math.floor((+p.hTitle-2)/(tsz*1.15))),lines=Math.min(3,maxL);
+      const want=[],min=[];for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];const t=String(a?.title||'').trim();
+        if(!t){want.push(colW*.85);min.push(Math.min(colW,24));continue}
+        const words=t.split(/\s+/),longest=Math.max(...words.map(w=>meas(w,tsz)));const total=meas(t,tsz);
+        want.push(Math.min(colW*2.1,Math.max(24,longest+pad*2+2,total/lines+pad*2+4)));min.push(Math.min(colW*1.2,Math.max(20,longest*.72+pad*2)))} // capped so one long word can't hog the page
+      const sw=want.reduce((x,y)=>x+y,0),sm=min.reduce((x,y)=>x+y,0);
+      if(sw<=avail){const extra=(avail-sw)/cpp;for(let c=0;c<cpp;c++)ws[c]=want[c]+extra}
+      else if(sm>=avail){for(let c=0;c<cpp;c++)ws[c]=min[c]*avail/sm}
+      else{const k=(avail-sm)/(sw-sm);for(let c=0;c<cpp;c++)ws[c]=min[c]+(want[c]-min[c])*k}}
+    const xs=[];let x=tableX+nameW;for(let c=0;c<cpp;c++){xs.push(x);x+=ws[c]}return{ws,xs}};
   const headH=p.showHeader?+p.titleH:0,footH=p.footer?16:0;const tableY=m+headH+(headH?10:0);
   const hrH=hrows.reduce((a,r)=>a+r.h,0);const avail=Math.max(20,H-m-footH-tableY-hrH);
   const rowH=+p.rowH>0?+p.rowH:clamp(avail/nRows,16,46);const rpp=Math.max(1,Math.floor(avail/rowH+1e-6));
   const rowPages=Math.max(1,Math.ceil(nRows/rpp));const total=colPages*rowPages;const fs=+p.fontSize||10;const R=+p.radius||0;
   const pages=[];let pn=0;
   for(let cp=0;cp<colPages;cp++)for(let rp=0;rp<rowPages;rp++){
-    pn++;const it=[];const rect=(x,y,w,h,o={})=>it.push({t:'rect',x,y,w,h,...o});const line=(x1,y1,x2,y2,color,lw=.6)=>it.push({t:'line',x1,y1,x2,y2,color,lw});
+    pn++;const it=[];const CL=colLayout(cp);const rect=(x,y,w,h,o={})=>it.push({t:'rect',x,y,w,h,...o});const line=(x1,y1,x2,y2,color,lw=.6)=>it.push({t:'line',x1,y1,x2,y2,color,lw});
     const text=(s,x,y,w,h,o={})=>{if(s!==''&&s!=null)it.push({t:'text',text:String(s),x,y,w,h,size:fs,color:C.text,align:'center',valign:'middle',pad:4,...o})};
     // header block
     if(headH){const infoW=Math.min(170,tableW*.24),gap=8;const subjW=(tableW-infoW-gap*2)*.36,stdW=tableW-infoW-subjW-gap*2;
@@ -1150,20 +1164,20 @@ function printLayout(p){
     if(p.stripes&&C.stripe)for(let k=0;k<rowsHere;k++)if((rp*rpp+k)%2===1){const yy=bodyY+k*rowH;const last=k===rowsHere-1;if(last&&R){rect(tableX,yy,tableW,rowH,{r:R,fill:C.stripe});rect(tableX,yy,tableW,rowH-R,{fill:C.stripe})}else rect(tableX,yy,tableW,rowH,{fill:C.stripe})}
     // header rows content
     y=tableY;hrows.forEach((r,i)=>{text(r.label,tableX,y,nameW,r.h,{bold:true,align:'right',pad:8,color:C.label,size:i===0?fs+1:fs-.5});
-      for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const x=tableX+nameW+c*colW;text(hrowVal(a,r),x,y,colW,r.h,{bold:r.id==='title',wrap:true,pad:2.5,size:r.id==='title'?fs+.5:fs-.5,color:r.id==='title'?C.text:C.muted})}y+=r.h});
+      for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const x=CL.xs[c];text(hrowVal(a,r),x,y,CL.ws[c],r.h,{bold:r.id==='title',wrap:true,pad:2.5,size:r.id==='title'?fs+.5:fs-.5,color:r.id==='title'?C.text:C.muted})}y+=r.h});
     // body rows
     for(let k=0;k<rowsHere;k++){const idx=rp*rpp+k;const yy=bodyY+k*rowH;const s=studs[idx];let nx=tableX;
       if(p.numbers){text(idx+1,tableX,yy,22,rowH,{size:Math.min(fs-2,rowH*.45),color:C.muted,align:'center',pad:1});nx+=20}
       if(s&&p.photos&&Photos.thumbs[s.id]&&rowH>=16){const ph=Math.min(rowH-5,26);it.push({t:'img',src:Photos.thumbs[s.id],x:nx+2,y:yy+(rowH-ph)/2,w:ph,h:ph});nx+=ph+6}
       if(s)text(fullName(s),nx,yy,tableX+nameW-nx,rowH,{align:'left',bold:true,pad:4,size:Math.min(fs+1,rowH*.55)});
-      if(s&&p.fillGrades)for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const v=getGrade(a.id,s.id);text(v,tableX+nameW+c*colW,yy,colW,rowH,{bold:true,size:Math.min(fs+2,rowH*.6),color:p.inkGrades?t.color:C.text})}}
+      if(s&&p.fillGrades)for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const v=getGrade(a.id,s.id);text(v,CL.xs[c],yy,CL.ws[c],rowH,{bold:true,size:Math.min(fs+2,rowH*.6),color:p.inkGrades?t.color:C.text})}}
     // grid lines
     let gy=tableY;hrows.forEach((r,i)=>{gy+=r.h;if(i<hrows.length-1)line(tableX,gy,tableX+tableW,gy,C.line,.5)});
     line(tableX,bodyY,tableX+tableW,bodyY,C.strong,1.4);
     for(let k=1;k<rowsHere;k++)line(tableX,bodyY+k*rowH,tableX+tableW,bodyY+k*rowH,C.line,.45);
     if(p.numbers)line(tableX+20,bodyY,tableX+20,tableY+tableH,C.line,.35);
     line(tableX+nameW,tableY,tableX+nameW,tableY+tableH,C.strong,1.2);
-    for(let c=1;c<cpp;c++){const x=tableX+nameW+c*colW;line(x,tableY,x,tableY+tableH,C.line,.5)}
+    for(let c=1;c<cpp;c++){const x=CL.xs[c];line(x,tableY,x,tableY+tableH,C.line,.5)}
     rect(tableX,tableY,tableW,tableH,{r:R,stroke:C.strong,lw:1.2});
     if(p.footer){const fy=H-m-12;text([state.profile.teacher,state.profile.school].filter(Boolean).join(' · ')||'Blossom Gradebook',tableX,fy,tableW/2,12,{size:7,color:C.muted,align:'left',pad:0});text(total>1?`Page ${pn} of ${total}`:'',tableX+tableW/2,fy,tableW/2,12,{size:7,color:C.muted,align:'right',pad:0})}
     pages.push({W,H,items:it});
@@ -1232,7 +1246,7 @@ views.print=()=>{
       ${num('nameW','Name column width',80,320,5)}${num('titleH','Subject/standard box height',36,140,2)}${num('hTitle','Assessment row height (the big one)',30,160,2)}${num('hRow','Date & points row height',14,48)}
       ${num('rowH','Student row height (0 = fill the page)',0,60)}${num('fontSize','Text size',7,16,.5)}</div></details>
     <details class="grp" data-fold="p-look" ${UI.folds?.["p-look"]?"open":""}><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['soft','Soft pink'],['theme','Match my app theme'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
-      ${num('radius','Corner roundness',0,20)}${sw('smartFit','Smart text fit (shrinks long names to fit, never cuts words)')}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
+      ${num('radius','Corner roundness',0,20)}${sw('smartFit','Smart text fit (shrinks long names to fit, never cuts words)')}${sw('smartCols','Smart column widths (longer assessment names get wider columns)')}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
       <div class="grid2"><label class="f"><span>“Subject” label</span><input class="in" name="subjectLabel"></label><label class="f"><span>“Standard” label</span><input class="in" name="standardLabel"></label></div>
       <div class="muted small">Row names (Assessment / Date / Points) and extra rows come from the gradebook's 🎛️ Customize.</div></div></details>
     <details class="grp" data-fold="p-saved" ${UI.folds?.["p-saved"]?"open":""}><summary>💾 Saved layouts</summary><div class="body"><div class="row"><input class="in" id="pname" placeholder="Name this layout"><button class="btn" data-action="psave">Save</button></div>
