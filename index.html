@@ -7,6 +7,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Blossom">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="Blossom">
+<meta name="description" content="A soft, printable gradebook for teachers.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <title>Blossom Gradebook</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/quicksand@5/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5/index.css">
@@ -458,7 +466,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){const v=g.dataset.go;if(v==='more')return moreMenu();go(v);return}
   const a=e.target.closest('[data-action]');if(a&&actions[a.dataset.action]){actions[a.dataset.action](a.dataset,a,e)}
 });
-function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>`)}
+function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>${Install.installed()?'':'<button class="btn soft" data-action="install" data-close style="width:100%">📲 Install as an app</button>'}`)}
 
 /* ======================================================================
    VIEWS
@@ -1000,6 +1008,7 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);
     ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓ Current':'Make current'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}">🗑</button>`:''}</div>`).join('')}
     <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button></div>
   <div class="card"><h3>⚡ Quick grade buttons</h3><div class="muted small" style="margin-bottom:6px">Shown as one-tap buttons in Quick grade (separate with commas). Numbers 0 → points are added automatically.</div><input class="in" id="qv" value="${esc(state.settings.quickValues.join(', '))}"></div>
+  ${Install.installed()?'':`<div class="card"><h3>📲 Install as an app</h3><div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button></div>`}
   <div class="card"><h3>☁️ Sync across devices</h3>${Sync.panel()}</div>
   <div class="card"><h3>🔒 Privacy</h3><div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
     <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove passcode</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div></div>
@@ -1070,6 +1079,21 @@ const Sync={user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:fal
 actions.signIn=()=>Sync.signIn();actions.signOut=()=>{Sync.auth.signOut();toast('Signed out — your class is still saved on this device')};actions.syncNow=()=>Sync.push();
 actions.saveFb=()=>{try{const o=parseAI($('#fbc').value);if(!o.apiKey||!o.projectId)throw new Error('Needs apiKey and projectId');localStorage.setItem('blossom.fbconfig',JSON.stringify(o));Sync.init().then(render);toast('Saved — now sign in ☁️')}catch(e){toast(e.message)}};
 actions.clearFb=()=>{localStorage.removeItem('blossom.fbconfig');location.reload()};
+
+/* ---------------- install (PWA) ---------------- */
+const Install={evt:null,
+  installed(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true},
+  ios(){return/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();Install.evt=e});
+addEventListener('appinstalled',()=>{Install.evt=null;toast('Blossom is installed 🌸');render()});
+actions.install=async()=>{
+  if(Install.evt){Install.evt.prompt();const r=await Install.evt.userChoice;Install.evt=null;if(r.outcome==='accepted')burst($('main'),18);return}
+  const steps=Install.ios()?['Open this page in <b>Safari</b>.','Tap the <b>Share</b> button (square with an arrow ↑).','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. The 🌸 icon shows up on your home screen.']
+    :['In Chrome or Edge, look for the <b>install icon</b> (a little screen with ↓) at the right end of the address bar.','Or open the <b>⋮ menu</b> → <b>Cast, save, and share</b> → <b>Install page as app</b> (Edge: <b>Apps → Install this site as an app</b>).','Click <b>Install</b>. Blossom gets its own window and icon.'];
+  openSheet('Install Blossom',`<ol class="steps">${steps.map(s=>`<li><span>${s}</span></li>`).join('')}</ol>`)};
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// open a view from the URL hash (home-screen shortcuts)
+{const h=location.hash.slice(1);if(views[h]&&h!=='book'&&h!=='quick'){UI.view=h;history.replaceState(null,'',location.pathname)}}
 
 /* ---------------- boot ---------------- */
 applyTheme();render();Sync.init();

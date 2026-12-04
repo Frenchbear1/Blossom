@@ -1,0 +1,24 @@
+{
+  "name": "Blossom Gradebook",
+  "short_name": "Blossom",
+  "description": "A soft, printable gradebook for teachers.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff6f9",
+  "theme_color": "#fff6f9",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Print a page", "short_name": "Print", "url": "./#print", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Students", "short_name": "Students", "url": "./#students", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
