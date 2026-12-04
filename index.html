@@ -681,10 +681,11 @@ function sortable(box,itemSel,onDone,{live=true,axis='y'}={}){if(!box)return;
     document.body.append(g);it.classList.add('drag-src');navigator.vibrate?.(8);const pid=e.pointerId;
     let to=from,mark=null,raf=0,last=e;
     const clearMark=()=>{mark?.classList.remove('drop-a','drop-b');mark=null};
-    const step=()=>{raf=0;const ev=last;g.style.left=(axis==='y'&&live&&it.tagName!=='TH'?r.left:ev.clientX-ox)+'px';g.style.top=(axis==='x'?r.top:ev.clientY-oy)+'px';
+    const step=()=>{raf=0;const ev=last;g.style.left=(ev.clientX-ox)+'px';g.style.top=(ev.clientY-oy)+'px';
       if(ev.clientY<70)scrollBy(0,-14);else if(ev.clientY>innerHeight-110)scrollBy(0,14);
       const over=document.elementFromPoint(ev.clientX,ev.clientY)?.closest(itemSel);if(!over||!box.contains(over)){return}
-      const items=all(),oi=items.indexOf(over),orr=over.getBoundingClientRect();const after=axis==='x'?ev.clientX>orr.left+orr.width/2:(ev.clientY>orr.top+orr.height/2||(over.offsetTop===it.offsetTop&&ev.clientX>orr.left+orr.width/2));
+      const items=all(),oi=items.indexOf(over),orr=over.getBoundingClientRect();const rows=items.length>1&&items.some((x,k)=>k&&Math.abs(x.getBoundingClientRect().top-items[0].getBoundingClientRect().top)<4); // side-by-side items (grids, chips, columns)
+      const after=(axis==='x'||rows)?ev.clientX>orr.left+orr.width/2:ev.clientY>orr.top+orr.height/2;
       if(live){if(over===it)return;over.parentNode.insertBefore(it,after?over.nextSibling:over);to=all().indexOf(it)}
       else{clearMark();if(over!==it){mark=over;over.classList.add(after?'drop-b':'drop-a');to=oi+(after?1:0);if(to>from)to--}else to=from}};
     const move=ev=>{if(ev.pointerId!==pid)return;ev.preventDefault();last=ev;if(!raf)raf=requestAnimationFrame(step)};
@@ -984,7 +985,7 @@ views.students=()=>{
   <div class="row wrap pick-chips" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span>${picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true}).split('<label')[0]}
   <span class="muted small" style="font-weight:700">Show</span>${picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true}).split('<label')[0]}<span class="grow"></span>${viewSwitch('students')}</div>
   <div class="grid2 pick-mobile three">${'<label'+picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true,label:'Sort by'}).split('<label').slice(1).join('<label')}${'<label'+picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true,label:'Names'}).split('<label').slice(1).join('<label')}${viewSwitch('students')}</div>
-  ${st.length?'<div id="stuList">'+studentList(st)+'</div><div class="muted small" style="margin-top:10px">⠿ Drag the handle to put students in your own order.</div>'
+  ${st.length?'<div id="stuList">'+studentList(st)+'</div>'+(state.settings.sortBy==='custom'?'<div class="muted small" style="margin-top:10px">⠿ Drag the handle to move students around.</div>':'<div class="muted small" style="margin-top:10px">Want your own order? Pick “My order” above, then drag.</div>')
   :`<div class="card empty"><div class="big">🧸</div><h3>Your class list is empty</h3><p class="muted">Paste your whole list at once, or add students one by one with a photo.</p><button class="btn primary" data-action="bulkAdd">📋 Paste a list</button></div>`}
   ${inactive.length?`<div class="card" style="margin-top:16px"><h3>Moved away / inactive</h3>${inactive.map(s=>`<div class="list-row">${avatar(s)}<b class="grow">${esc(fullName(s))}</b><button class="btn sm" data-action="student" data-id="${s.id}">Open</button></div>`).join('')}</div>`:''}
   <style>.big-av{width:84px;height:84px;font-size:28px;margin:0 auto;border-width:3px}</style>`;
@@ -992,12 +993,12 @@ views.students=()=>{
 function studentList(st){const m=vmode('students');const cust=state.settings.sortBy==='custom';
   const pills=s=>state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(studentAvg(b,s.id))}</span>`).join('');
   const mv=()=>'';
-  if(m==='list')return`<div class="card listc">${st.map(s=>`<div class="list-row lrow" data-action="student" data-id="${s.id}">${avatar(s)}<div class="mid"><b>${esc(fullName(s))}</b><div class="row wrap" style="gap:4px;margin-top:2px">${pills(s)}</div></div>${mv(s)}${DH()}</div>`).join('')}</div>`;
-  if(m==='compact')return`<div class="books small">${st.map((s,i)=>`<div class="card book sm" style="animation-delay:${i*20}ms" data-action="student" data-id="${s.id}">${DH('corner')}${avatar(s)}<b>${esc(s.first)}</b>${cust?`<div class="row" style="justify-content:center;gap:4px;margin-top:6px">${mv(s)}</div>`:''}</div>`).join('')}</div>`;
-  return`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${DH('corner')}${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
+  if(m==='list')return`<div class="card listc">${st.map(s=>`<div class="list-row lrow" data-action="student" data-id="${s.id}">${avatar(s)}<div class="mid"><b>${esc(fullName(s))}</b><div class="row wrap" style="gap:4px;margin-top:2px">${pills(s)}</div></div>${cust?DH():'<span class="chev"></span>'}</div>`).join('')}</div>`;
+  if(m==='compact')return`<div class="books small">${st.map((s,i)=>`<div class="card book sm" style="animation-delay:${i*20}ms" data-action="student" data-id="${s.id}">${cust?DH('corner'):''}${avatar(s)}<b>${esc(s.first)}</b>${cust?`<div class="row" style="justify-content:center;gap:4px;margin-top:6px">${mv(s)}</div>`:''}</div>`).join('')}</div>`;
+  return`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${cust?DH('corner'):''}${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
     <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${pills(s)}</div>${cust?`<div class="row" style="justify-content:center;margin-top:8px">${mv(s)}</div>`:''}</div>`).join('')}</div>`}
 after.students=()=>sortable($('#stuList'),'[data-action=student][data-id]',(f,t,items)=>{const ids=items.map(x=>x.dataset.id);const pos=id=>{const k=ids.indexOf(id);return k<0?1e9:k};
-  state.students.sort((a,b)=>pos(a.id)-pos(b.id));const was=state.settings.sortBy;state.settings.sortBy='custom';save();render();if(was!=='custom')toast('Switched to “My order” ⠿')});
+  state.students.sort((a,b)=>pos(a.id)-pos(b.id));save();render()});
 actions.sortBy=d=>{state.settings.sortBy=d.k;save();render()};
 actions.nameFmt=d=>{state.settings.nameFormat=d.k;save();render()};
 actions.mvStu=(d,el,e)=>{e.stopPropagation();const a=state.students,i=a.findIndex(s=>s.id===d.id),j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()};
