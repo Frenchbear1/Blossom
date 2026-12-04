@@ -34,11 +34,11 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
-html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{overflow-x:clip;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{touch-action:manipulation}
 input,select,textarea,[contenteditable]{font-size:16px!important}
 html{background-color:var(--bg)}
-body{background:transparent;color:var(--text);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+body{overflow-x:clip;background:transparent;color:var(--text);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 html.pat-dots{background-image:radial-gradient(color-mix(in srgb,var(--accent) 22%,transparent) 1.4px,transparent 1.6px);background-size:22px 22px}
 html.pat-hearts{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 36s-9-5.6-9-11.2A4.8 4.8 0 0 1 28 22a4.8 4.8 0 0 1 9 2.8C37 30.4 28 36 28 36z' fill='%23ec7fa9' fill-opacity='.10'/%3E%3C/svg%3E")}
 html.pat-gingham{background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent) 7%,transparent) 0 14px,transparent 14px 28px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--accent) 7%,transparent) 0 14px,transparent 14px 28px)}
@@ -112,7 +112,60 @@ label.f>span{padding-left:2px}
 .in:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
 textarea.in{min-height:90px;resize:vertical;font-weight:500}
 input[type=color]{width:44px;height:36px;border:1.5px solid var(--border);border-radius:10px;padding:2px;background:var(--surface);cursor:pointer}
-input[type=range]{accent-color:var(--accent);width:100%}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--border)}
+input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:var(--surface2)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--surface);border:3px solid var(--accent);box-shadow:0 2px 6px -1px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--surface);border:3px solid var(--accent)}
+select.in{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 22px) 52%,calc(100% - 16px) 52%;background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+input[type=color]{flex:none}
+#cols input[type=color]{width:38px;height:38px;border-radius:50%;padding:0;overflow:hidden}
+#cols input[type=color]::-webkit-color-swatch-wrapper{padding:0}#cols input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.pbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media (max-width:820px){.pbtns{display:grid;grid-template-columns:1.2fr 1fr 1fr}}
+/* collapsible sections */
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16.5px;user-select:none;-webkit-user-select:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary .ft{flex:1;min-width:0}
+.fold>summary .fsum{color:var(--muted);font-size:.78em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+.fold>summary::after{content:"";width:8px;height:8px;border-right:2.5px solid var(--accent);border-bottom:2.5px solid var(--accent);transform:rotate(45deg);transition:transform .3s var(--ease);flex:none;margin:-4px 4px 0 0}
+.fold[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+.fold>.fbody{padding-top:12px;animation:viewIn .3s var(--ease)}
+.fold.inset{background:var(--surface2);border:0;box-shadow:none}
+.fold.inset>summary{font-size:15px}
+/* view switcher */
+.vrow{display:flex;align-items:flex-end;gap:10px;margin-bottom:16px}
+.vrow>.grow{min-width:0}
+.vrow .pick-chips,.vrow .pick-sel{margin:0!important}
+.vcyc{display:none;width:44px;height:44px;flex:none;color:var(--accent);background:var(--surface);border:1.5px solid var(--border)}.vcyc svg{width:18px;height:18px}
+@media (max-width:820px){.vsw{display:none!important}.vcyc{display:grid}.pick-mobile.three .vcyc{margin-bottom:14px}.presets{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.preset{padding:8px}.preset .sw i{height:22px}.preset b{font-size:.8em}}
+.vsw{flex:none}.vsw button{display:grid;place-items:center;width:38px;height:34px;padding:0;color:var(--muted)}.vsw button.on{color:var(--accent)}
+.vsw svg{width:17px;height:17px}
+/* gradebooks: compact + list */
+.books.compact{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.book.cmp{padding:14px}
+.book.cmp .hd{display:flex;align-items:center;gap:10px}
+.bub{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;flex:none}
+.book.cmp h3{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book.cmp .std1,.lrow .std1{color:var(--muted);font-weight:600;font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.book.cmp .bar{margin-top:10px}
+.listc{padding:4px 14px}
+.lrow{cursor:pointer;transition:background .2s}
+.lrow:hover{background:var(--surface2)}
+.lrow .mid{flex:1;min-width:0}
+.lrow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{width:8px;height:8px;border-right:2.5px solid var(--border);border-top:2.5px solid var(--border);transform:rotate(45deg);flex:none;margin-right:4px}
+/* students: small + list */
+.books.small{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.book.sm{padding:12px 6px;text-align:center}
+.book.sm .avatar{width:54px;height:54px;font-size:18px;margin:0 auto}
+.book.sm b{display:block;margin-top:6px;font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-mobile.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+
+@media (max-width:820px){.books.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.book.cmp{padding:11px}.book.cmp .bub{width:34px;height:34px;font-size:19px}.books.small{grid-template-columns:repeat(3,minmax(0,1fr))}.pick-mobile.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}}
+.show-m{display:none}
+.menu-btn{justify-content:flex-start;white-space:normal;text-align:left;line-height:1.25}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media (max-width:560px){.grid2,.grid3{grid-template-columns:1fr}}
@@ -156,6 +209,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
   .card{padding:13px}
   .card h3{font-size:16px}
   .hide-m{display:none}
+  .show-m{display:inline!important}
   .onboard .row{flex-direction:column;align-items:stretch;gap:10px}
   .onboard .row .btn{flex:1}
   .onboard .row::after{content:none}
@@ -166,7 +220,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
   .book .band{height:54px}.book .emo{font-size:28px}.book .bd{padding:18px 14px 14px}.book h3{font-size:17px}
   .book.new{min-height:84px!important}
   .quick .row .btn{flex:1;padding:7px 6px}
-  .qcard{padding:20px 14px}.qcard .avatar{width:96px;height:96px}.qcard h2{font-size:24px}
+  .qcard{padding:16px 12px}.qcard .avatar{width:80px;height:80px;font-size:28px}.qcard h2{font-size:22px}.qval{font-size:34px;min-height:44px;margin:2px 0 10px}
   .qchips .chip{font-size:18px;min-width:50px;padding:9px 12px}
   .bottom{padding:4px}.bottom .nav-btn{padding:5px 2px}.bottom .nav-btn .ico{font-size:18px}
   main{padding:calc(10px + var(--safe-t)) 12px calc(88px + var(--safe-b))}
@@ -202,7 +256,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 
 /* ---------- grid ---------- */
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.grid-scroll{overflow:auto;max-height:calc(100dvh - 230px);border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface);-webkit-overflow-scrolling:touch}
+.grid-scroll{width:fit-content;max-width:100%;overflow:auto;max-height:calc(100dvh - 230px);border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface);-webkit-overflow-scrolling:touch}
 @media (max-width:820px){.grid-scroll{max-height:calc(100dvh - 270px - var(--safe-b))}}
 table.grid{border-collapse:separate;border-spacing:0}
 .grid th,.grid td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:0}
@@ -234,7 +288,7 @@ table.grid{border-collapse:separate;border-spacing:0}
 .grid tfoot td,.grid tfoot th{background:var(--surface2);font-weight:800;text-align:center;height:38px;font-size:.88em;color:var(--muted)}
 .grid tfoot .sc{text-align:right;padding-right:12px;background:var(--surface2)}
 .grid tr:hover .sc{background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
-@media (max-width:820px){.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:-6px -14px 0;padding:6px 14px 18px;scrollbar-width:none}.toolbar::-webkit-scrollbar{display:none}.toolbar .grow{display:none}.grid .sc{min-width:118px;max-width:140px}.grid tbody .sc{padding:4px 6px}.grid .nm{gap:6px;font-size:.88em;line-height:1.15}.grid .nm .avatar{width:26px;height:26px;font-size:10px}.grid thead .sc{padding:0 8px;font-size:.7em}.grid td.avg,.grid th.avgh{position:static;min-width:56px}.grid thead th.col{min-width:64px}}
+@media (max-width:820px){.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:-6px -12px 0;padding:6px 12px 18px;scrollbar-width:none}.toolbar::-webkit-scrollbar{display:none}.toolbar .grow{display:none}.grid .sc{min-width:118px;max-width:140px}.grid tbody .sc{padding:4px 6px}.grid .nm{gap:6px;font-size:.88em;line-height:1.15}.grid .nm .avatar{width:26px;height:26px;font-size:10px}.grid thead .sc{padding:0 8px;font-size:.7em}.grid td.avg,.grid th.avgh{position:static;min-width:56px}.grid thead th.col{min-width:64px}}
 
 /* ---------- quick grade ---------- */
 .quick{max-width:560px;margin:0 auto;text-align:center}
@@ -250,7 +304,7 @@ table.grid{border-collapse:separate;border-spacing:0}
 
 /* ---------- print ---------- */
 .print-wrap{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
-@media (max-width:1060px){.print-wrap{grid-template-columns:1fr}}
+@media (max-width:1060px){.print-wrap{grid-template-columns:1fr}.preview{position:static;order:-1}}
 .preview{position:sticky;top:16px;text-align:center}
 .preview canvas{width:100%;height:auto;border-radius:10px;background:#fff;box-shadow:0 18px 40px -20px rgba(60,20,40,.35);animation:pop .4s var(--ease) both}
 details.grp{border-top:1px dashed var(--border);padding:8px 0}
@@ -273,13 +327,15 @@ details.grp .body{display:grid;gap:10px;padding:6px 0 4px}
 
 /* ---------- AI ---------- */
 .ai-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.ai-card{cursor:pointer;transition:transform .25s var(--ease)}
+.ai-card{cursor:pointer;transition:transform .25s var(--ease);display:flex;gap:14px;align-items:flex-start}
+.ai-card .em{flex:none;width:48px;height:48px;border-radius:14px;background:var(--surface2);display:grid;place-items:center;font-size:26px!important}
+@media (max-width:820px){.ai-grid{grid-template-columns:1fr;gap:10px}}
 .ai-card:hover{transform:translateY(-3px)}
 .ai-card .em{font-size:30px}
 ol.steps{padding-left:0;list-style:none;counter-reset:s;display:grid;gap:8px;margin:12px 0}
 ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;font-weight:600}
 ol.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:800;font-size:.85em}
-pre.prompt{white-space:pre-wrap;background:var(--surface2);border-radius:14px;padding:14px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;max-height:260px;overflow:auto;margin:0;border:1.5px dashed var(--border)}
+pre.prompt{white-space:pre-wrap;background:var(--surface2);border-radius:14px;padding:12px 14px;font-family:inherit;font-weight:600;font-size:13px;line-height:1.45;max-height:220px;user-select:text;-webkit-user-select:text;overflow:auto;margin:0;border:1.5px dashed var(--border)}
 
 /* ---------- sheet ---------- */
 .sheet-wrap{position:fixed;inset:0;z-index:100;display:grid;place-items:center}
@@ -296,7 +352,7 @@ pre.prompt{white-space:pre-wrap;background:var(--surface2);border-radius:14px;pa
 select.in{text-overflow:ellipsis}
 .list-row .in{min-width:0;flex:1 1 auto}
 .chip{white-space:nowrap}
-@media (min-width:821px){.ib .i{display:none}}
+
 .sheet-foot{display:flex;gap:10px;justify-content:flex-end;padding:12px 20px calc(16px + var(--safe-b));border-top:1px dashed var(--border);flex-wrap:wrap}
 @media (max-width:820px){
   .sheet-wrap{place-items:end center}
@@ -397,7 +453,7 @@ const defaultState=()=>({
   trimesters:[{id:'t1',name:'Trimester 1',color:'#e0559a'},{id:'t2',name:'Trimester 2',color:'#7c5cc9'},{id:'t3',name:'Trimester 3',color:'#1e9c8c'}],
   activeTri:'t1',students:[],books:[],grades:{},notes:[],log:[],
   settings:{theme:{preset:'petal',...PRESETS.petal,font:'Quicksand Variable',radius:18,density:'comfy',animations:true},
-    customThemes:[],quickValues:['✓','✗','A'],colorCode:true,good:80,mid:60,nameFormat:'first-last',sortBy:'first',lockHash:'',cellSize:'m'},
+    customThemes:[],quickValues:['✓','✗','A'],colorCode:true,good:80,mid:60,nameFormat:'first-last',sortBy:'first',lockHash:'',cellSize:'m',views:{}},
   print:defaultPrint(),printPresets:[]
 });
 let state=load();
@@ -532,6 +588,17 @@ document.addEventListener('click',e=>{
 });
 function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>${Install.installed()?'':'<button class="btn soft" data-action="install" data-close style="width:100%">📲 Install as an app</button>'}`)}
 
+/* collapsible card; remembers open/closed per device */
+function fold(key,title,body,{open=false,sum='',cls='card'}={}){const o=(UI.folds&&key in UI.folds)?UI.folds[key]:open;return`<details class="${cls} fold" data-fold="${key}" ${o?'open':''}><summary><span class="ft">${title}</span>${sum?`<span class="fsum">${sum}</span>`:''}</summary><div class="fbody">${body}</div></details>`}
+document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.fold){UI.folds=UI.folds||{};UI.folds[d.dataset.fold]=d.open;saveUI()}},true);
+/* view switcher (cards / compact / list) */
+const VIC={cards:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1.6"/><rect x="9" y="1" width="6" height="6" rx="1.6"/><rect x="1" y="9" width="6" height="6" rx="1.6"/><rect x="9" y="9" width="6" height="6" rx="1.6"/></svg>',
+  compact:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="4" height="4" rx="1"/><rect x="6" y="1" width="4" height="4" rx="1"/><rect x="11" y="1" width="4" height="4" rx="1"/><rect x="1" y="6" width="4" height="4" rx="1"/><rect x="6" y="6" width="4" height="4" rx="1"/><rect x="11" y="6" width="4" height="4" rx="1"/><rect x="1" y="11" width="4" height="4" rx="1"/><rect x="6" y="11" width="4" height="4" rx="1"/><rect x="11" y="11" width="4" height="4" rx="1"/></svg>',
+  list:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2.6" rx="1.3"/><rect x="1" y="6.7" width="14" height="2.6" rx="1.3"/><rect x="1" y="11.4" width="14" height="2.6" rx="1.3"/></svg>'};
+const vmode=(p,d='cards')=>state.settings.views?.[p]||d;
+function viewSwitch(p,modes=[['cards','Big cards'],['compact','Small cards'],['list','List']]){const cur=vmode(p);const i=Math.max(0,modes.findIndex(m=>m[0]===cur));const nx=modes[(i+1)%modes.length];
+  return`<div class="seg vsw" role="group" aria-label="View">${modes.map(([k,l])=>`<button class="${cur===k?'on':''}" data-action="setView" data-p="${p}" data-k="${k}" title="${l}" aria-label="${l}">${VIC[k]}</button>`).join('')}</div><button class="icon-btn vcyc" data-action="setView" data-p="${p}" data-k="${nx[0]}" aria-label="View: ${modes[i][1]} (tap for ${nx[1]})">${VIC[cur]||VIC.cards}</button>`}
+
 /* chips on desktop, a dropdown on phones */
 function picker(action,key,opts,cur,{label='',cls='row wrap',style='margin-bottom:16px',seg=false}={}){
   const c=opts.find(o=>o.v===cur);
@@ -546,6 +613,7 @@ document.addEventListener('change',e=>{const s=e.target.closest('select[data-pic
    VIEWS
    ====================================================================== */
 const views={},after={},actions={};
+actions.setView=d=>{state.settings.views={...(state.settings.views||{}),[d.p]:d.k};save();render()};
 
 /* ---------- Gradebooks ---------- */
 views.books=()=>{
@@ -553,17 +621,21 @@ views.books=()=>{
   const list=state.books.filter(b=>!b.archived&&(f==='all'||b.triId===(f==='active'?act:f)));
   const hr=new Date().getHours(),hi=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
   const name=state.profile.teacher?`, ${esc(state.profile.teacher)}`:'';
-  const chips=picker('triFilter','id',[{v:'active',l:'Current',t:`Current (${tri(act).name})`,dot:tri(act).color},{v:'all',l:'All trimesters'},...state.trimesters.map(t=>({v:t.id,l:esc(t.name),t:t.name,dot:t.color}))],f,{label:'Showing'});
+  const chips=picker('triFilter','id',[{v:'active',l:'Current',t:'Current',dot:tri(act).color},{v:'all',l:'All trimesters'},...state.trimesters.map(t=>({v:t.id,l:esc(t.name),t:t.name,dot:t.color}))],f,{label:'Showing'});
   const onboard=!state.students.length?`<div class="card onboard" style="margin-bottom:16px;background:linear-gradient(135deg,var(--surface),var(--surface2))"><div class="row wrap"><div class="grow"><h3 style="margin:0">Welcome! Let's set up your class 🌷</h3><div class="muted">Add your students first, or peek around with a pretend class.</div></div><div class="row" style="gap:8px"><button class="btn primary" data-action="bulkAdd">🧸 Add my students</button><button class="btn" data-action="sample">Try a sample</button></div></div></div>`:'';
   return`<div class="top"><div class="grow"><h1>${hi}${name} 🌸</h1><div class="sub">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})} · <span style="color:${tri(act).color}">✎ ${esc(tri(act).name)} pen</span></div></div><button class="btn primary ib" data-action="newBook" aria-label="New gradebook"><span class="i">＋</span><span class="lbl">New gradebook</span></button></div>
-  ${onboard}${chips}
-  <div class="books">${list.map((b,i)=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="card book" style="animation-delay:${i*45}ms" data-action="openBook" data-id="${b.id}">
+  ${onboard}${state.books.some(b=>!b.archived)?`<div class="vrow"><div class="grow">${chips}</div>${viewSwitch('books')}</div>`:''}
+  ${bookList(list)}`;
+};
+function bookList(list){const m=vmode('books');const tl=b=>`${b.assessments.length} assessment${b.assessments.length===1?'':'s'}`;
+  if(m==='list')return`<div class="card listc">${list.map(b=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="list-row lrow" data-action="openBook" data-id="${b.id}"><span class="bub" style="background:${b.color}">${b.icon||'📒'}</span><div class="mid"><b>${esc(b.subject||'Untitled')}</b><div class="std1">${esc(b.standard||'No standard yet')}</div></div><span class="dot" style="background:${t.color}" title="${esc(t.name)}"></span><span class="pill">${Math.round(p*100)}%</span><span class="chev"></span></div>`}).join('')}<div class="list-row lrow" data-action="newBook"><span class="bub" style="background:var(--surface2);color:var(--accent)">＋</span><b class="mid" style="color:var(--muted)">New gradebook</b></div></div>`;
+  if(m==='compact')return`<div class="books compact">${list.map((b,i)=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="card book cmp" style="animation-delay:${i*35}ms" data-action="openBook" data-id="${b.id}"><div class="hd"><span class="bub" style="background:${b.color}">${b.icon||'📒'}</span><div style="min-width:0"><h3>${esc(b.subject||'Untitled')}</h3><div class="std1"><span style="color:${t.color}">✎</span> ${tl(b)}</div></div></div><div class="bar"><i style="width:${Math.round(p*100)}%"></i></div></div>`}).join('')}<div class="card book new" data-action="newBook" style="min-height:0!important"><div class="newin"><span class="plus">＋</span><span>New</span></div></div></div>`;
+  return`<div class="books">${list.map((b,i)=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="card book" style="animation-delay:${i*45}ms" data-action="openBook" data-id="${b.id}">
     <div class="band" style="background:linear-gradient(135deg,${b.color},${mix(b.color,'#ffffff',.45)})"><span class="emo">${b.icon||'📒'}</span></div>
     <div class="bd"><h3>${esc(b.subject||'Untitled')}</h3><div class="std">${esc(b.standard||'No standard yet')}</div>
-    <div class="row" style="margin-top:10px;gap:8px"><span class="pill" style="color:${t.color}">✎ ${esc(t.name)}</span><span class="pill">${b.assessments.length} assessment${b.assessments.length===1?'':'s'}</span></div>
+    <div class="row" style="margin-top:10px;gap:8px"><span class="pill" style="color:${t.color}">✎ ${esc(t.name)}</span><span class="pill">${tl(b)}</span></div>
     <div class="bar"><i style="width:${Math.round(p*100)}%"></i></div></div></div>`}).join('')}
-    <div class="card book new" data-action="newBook"><div class="newin"><span class="plus">＋</span><span>New gradebook</span></div></div></div>`;
-};
+    <div class="card book new" data-action="newBook"><div class="newin"><span class="plus">＋</span><span>New gradebook</span></div></div></div>`}
 actions.triFilter=d=>{UI.triFilter=d.id;saveUI();render()};
 actions.openBook=d=>go('book',{bookId:d.id});
 actions.newBook=()=>bookSheet();
@@ -573,13 +645,13 @@ function bookSheet(b){
     <label class="f"><span>Subject</span><input class="in" name="subject" placeholder="Math, Reading, Phonics…"></label>
     <label class="f"><span>Standard</span><textarea class="in" name="standard" rows="2" placeholder="K.CC.A.1 Count to 100 by ones and by tens"></textarea></label>
     <label class="f"><span>Trimester (sets the pen color)</span><select class="in" name="triId">${state.trimesters.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
-    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">Icon</div><div class="row wrap" id="emo">${EMOJIS.map(e=>`<button class="chip ${draft.icon===e?'on':''}" data-e="${e}" style="font-size:18px">${e}</button>`).join('')}</div></div>
-    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">Cover color</div><div class="row wrap" id="cols">${BOOK_COLORS.map(c=>`<button class="chip ${draft.color===c?'on':''}" data-c="${c}" style="background:${c};width:38px;height:38px;padding:0;${draft.color===c?'outline:3px solid var(--text);outline-offset:2px':''}"></button>`).join('')}<input type="color" id="cc" value="${draft.color}"></div></div>
+    ${fold('book-look','🎨 Icon & cover color',`<div><div class="muted small" style="font-weight:700;margin-bottom:6px">Icon</div><div class="row wrap" id="emo">${EMOJIS.map(e=>`<button class="chip ${draft.icon===e?'on':''}" data-e="${e}" style="font-size:18px">${e}</button>`).join('')}</div></div>
+    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">Cover color</div><div class="row wrap" id="cols">${BOOK_COLORS.map(c=>`<button class="chip ${draft.color===c?'on':''}" data-c="${c}" style="background:${c};width:38px;height:38px;padding:0;${draft.color===c?'outline:3px solid var(--text);outline-offset:2px':''}"></button>`).join('')}<input type="color" id="cc" value="${draft.color}"></div></div>`,{cls:'card inset',sum:`<span id="lookSum">${draft.icon}</span>`})}
     ${isNew&&state.books.length?`<label class="f"><span>Start from</span><select class="in" name="copyFrom"><option value="">Blank gradebook</option>${state.books.map(x=>`<option value="${x.id}">Copy columns from ${esc(x.subject)} (${esc(tri(x.triId).name)})</option>`).join('')}</select></label>`:''}
     <button class="btn soft" data-action="aiOpen" data-id="book" data-close>✨ Let AI plan the assessments for a standard</button>`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Create':'Save'}</button>`,
   onMount:s=>{bindForm(s,draft);
-    $('#emo',s).onclick=e=>{const x=e.target.closest('[data-e]');if(!x)return;draft.icon=x.dataset.e;$$('#emo .chip',s).forEach(c=>c.classList.toggle('on',c===x))};
+    $('#emo',s).onclick=e=>{const x=e.target.closest('[data-e]');if(!x)return;draft.icon=x.dataset.e;$('#lookSum',s).textContent=draft.icon;$$('#emo .chip',s).forEach(c=>c.classList.toggle('on',c===x))};
     $('#cols',s).onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;draft.color=x.dataset.c;$$('#cols [data-c]',s).forEach(c=>c.style.outline=c===x?'3px solid var(--text)':'none')};
     $('#cc',s).oninput=e=>{draft.color=e.target.value};
     $('#ok',s).onclick=()=>{
@@ -613,7 +685,7 @@ views.book=()=>{
   const foot=b.showClassAvg?`<tfoot><tr><th class="sc">Class average</th>${b.assessments.map(a=>`<td data-cavg="${a.id}">${pct(colStats(a).avg)}</td>`).join('')}<td></td>${b.showAvg?'<td></td>':''}</tr></tfoot>`:'';
   return bookTop(b)+(b.assessments.length?'':`<div class="card" style="margin-bottom:12px"><div class="row wrap"><span style="font-size:28px">📝</span><div class="grow"><b>Add your first assessment</b><div class="muted small">Each assessment is a column. Tap a box to type a grade.</div></div><button class="btn primary" data-action="addCol">＋ Add assessment</button></div></div>`)+
   `<div class="grid-scroll"><table class="grid" id="grid"><thead>${head}</thead><tbody>${body}</tbody>${foot}</table></div>
-  <div class="muted small" style="margin-top:8px">Tip: tap a box and type · <span class="kbd">Enter</span> moves down · <span class="kbd">Tab</span> moves right · ✓ ✗ A (absent) work too · tap a column header to edit it.</div>`;
+  <div class="muted small" style="margin-top:8px"><span class="hide-m">Tip: click a box and type · <span class="kbd">Enter</span> moves down · <span class="kbd">Tab</span> moves right · </span><span class="show-m">Tap a box to type a grade · </span>✓ ✗ A (absent) work too · tap a column name to edit it.</div>`;
 };
 function cellHTML(a,sid,ink){const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);const cls=state.settings.colorCode?band(f):'';return`<td class="cell ${cls} ${isExcused(v)?'x':''}" tabindex="0" data-aid="${a.id}" data-sid="${sid}" style="color:${ink}">${esc(v)}</td>`}
 function bookTop(b){const t=tri(b.triId);return`<div class="top"><button class="icon-btn" data-go="books" aria-label="Back">←</button>
@@ -663,7 +735,7 @@ function colSheet(b,a){
     <div class="grid2"><label class="f"><span>Date</span><input class="in" type="date" name="date"></label><label class="f"><span>Points possible</span><input class="in" type="number" inputmode="decimal" name="points" placeholder="10"></label></div>
     ${custom.map(r=>`<label class="f"><span>${esc(r.label)}</span><input class="in" name="extra.${r.id}"></label>`).join('')}
     ${!isNew?`<div class="card" style="background:var(--surface2);border:0"><b>Fill blanks</b><div class="muted small">Put the same grade in every empty box for this column (great for “A” on a sick day or full points).</div><div class="row" style="margin-top:8px"><input class="in" id="fillv" placeholder="e.g. ✓ or ${esc(a.points||10)}" style="max-width:160px"><button class="btn sm" id="fill">Fill</button></div></div>
-    <div class="row wrap"><button class="btn sm" id="ml">◀ Move left</button><button class="btn sm" id="mr">Move right ▶</button><button class="btn sm" id="qg">⚡ Quick grade this</button></div>`:''}`,
+    <div class="grid3" style="gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn sm" id="ml">◀ Move</button><button class="btn sm" id="mr">Move ▶</button><button class="btn sm" id="qg">⚡ Grade</button></div>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add column':'Save'}</button>`,
   onMount:s=>{bindForm(s,draft);setTimeout(()=>isNew&&$('[name=title]',s).focus(),350);
     $('#ok',s).onclick=()=>{draft.title=draft.title.trim()||'Untitled';if(isNew){b.assessments.push(draft);log(`Added “${draft.title}” to ${b.subject}`,'book')}else{Object.assign(a,draft);log(`Edited “${a.title}” in ${b.subject}`,'book')}save();closeSheet();render();
@@ -680,16 +752,14 @@ actions.customize=()=>{
   const b=book(UI.bookId);
   const rowsHTML=()=>b.headerRows.map((r,i)=>`<div class="list-row" data-i="${i}"><input class="in" value="${esc(r.label)}" data-lbl="${i}" style="max-width:220px"><span class="grow muted small hide-m">${r.builtin?'built-in':'custom row'}</span><input type="checkbox" class="tg" data-show="${i}" ${r.show!==false?'checked':''} title="Show"><button class="icon-btn" data-up="${i}">↑</button>${r.builtin?'':`<button class="icon-btn" data-rm="${i}">🗑</button>`}</div>`).join('');
   openSheet('Customize this gradebook',`
-    <div class="card"><h3>Header rows</h3><div class="muted small" style="margin-bottom:6px">These stack above each column — rename them, hide them, or add your own (like “Standard”, “Type”, or “Notes”).</div><div id="hr">${rowsHTML()}</div>
-    <div class="row" style="margin-top:8px"><input class="in" id="newRow" placeholder="New row name"><button class="btn" id="addRow">＋ Add row</button></div></div>
-    <div class="card"><h3>Display</h3>
-      <label class="switch">Show student photos <input type="checkbox" class="tg" name="showPhotos"></label>
+    ${fold('cust-rows','Header rows',`<div class="muted small" style="margin-bottom:6px">These stack above each column — rename them, hide them, or add your own (like “Standard”, “Type”, or “Notes”).</div><div id="hr">${rowsHTML()}</div>
+    <div class="row" style="margin-top:8px"><input class="in" id="newRow" placeholder="New row name"><button class="btn" id="addRow">＋ Add row</button></div>`,{sum:esc(b.headerRows.filter(r=>r.show!==false).map(r=>r.label).join(' · '))})}
+    ${fold('cust-display','Display',`<label class="switch">Show student photos <input type="checkbox" class="tg" name="showPhotos"></label>
       <label class="switch">Show average column <input type="checkbox" class="tg" name="showAvg"></label>
-      <label class="switch">Show class average row <input type="checkbox" class="tg" name="showClassAvg"></label></div>
-    <div class="card"><h3>Everywhere</h3>
-      <label class="switch">Color-code grades <input type="checkbox" class="tg" id="cc"></label>
+      <label class="switch">Show class average row <input type="checkbox" class="tg" name="showClassAvg"></label>`,{open:true})}
+    ${fold('cust-all','Colors & box size (all gradebooks)',`<label class="switch">Color-code grades <input type="checkbox" class="tg" id="cc"></label>
       <div class="grid2"><label class="f"><span>Green at or above %</span><input class="in" type="number" id="gd"></label><label class="f"><span>Yellow at or above %</span><input class="in" type="number" id="md"></label></div>
-      <label class="f" style="margin-top:10px"><span>Box size</span><div class="seg" id="cs">${[['s','Small'],['m','Medium'],['l','Large']].map(([k,l])=>`<button data-k="${k}" class="${state.settings.cellSize===k?'on':''}">${l}</button>`).join('')}</div></label></div>`,
+      <label class="f" style="margin-top:10px"><span>Box size</span><div class="seg" id="cs">${[['s','Small'],['m','Medium'],['l','Large']].map(([k,l])=>`<button data-k="${k}" class="${state.settings.cellSize===k?'on':''}">${l}</button>`).join('')}</div></label>`)}`,
   {wide:true,onMount:s=>{
     bindForm(s,b,()=>{save();render()});
     const cc=$('#cc',s),gd=$('#gd',s),md=$('#md',s);cc.checked=state.settings.colorCode;gd.value=state.settings.good;md.value=state.settings.mid;
@@ -704,11 +774,11 @@ actions.customize=()=>{
 };
 actions.bookMore=()=>{const b=book(UI.bookId);
   openSheet('More options',`<div style="display:grid;gap:8px">
-    <button class="btn soft" id="dup" style="justify-content:flex-start">🔁 Copy columns to another trimester</button>
-    <button class="btn soft" id="csv" style="justify-content:flex-start">⬇️ Export this gradebook as CSV (opens in Excel / Sheets)</button>
-    <button class="btn soft" data-action="aiOpen" data-id="assess" data-close style="justify-content:flex-start">✨ Plan more assessments with AI</button>
-    <button class="btn soft" id="arc" style="justify-content:flex-start">🗃️ Archive (hide from the list)</button>
-    <button class="btn soft" id="edit" style="justify-content:flex-start">✏️ Edit name, standard, icon & color</button></div>`,
+    <button class="btn soft menu-btn" id="dup">🔁 Copy columns to another trimester</button>
+    <button class="btn soft menu-btn" id="csv">⬇️ Export as CSV (Excel / Google Sheets)</button>
+    <button class="btn soft menu-btn" data-action="aiOpen" data-id="assess" data-close>✨ Plan more assessments with AI</button>
+    <button class="btn soft menu-btn" id="arc">🗃️ Archive (hide from the list)</button>
+    <button class="btn soft menu-btn" id="edit">✏️ Edit name, standard, icon & color</button></div>`,
   {onMount:s=>{
     $('#edit',s).onclick=()=>bookSheet(b);
     $('#arc',s).onclick=()=>{b.archived=true;save();closeSheet();go('books');toast('Archived — bring it back from Settings',{label:'Undo',fn:()=>{b.archived=false;save();render()}})};
@@ -752,15 +822,20 @@ views.students=()=>{
   const st=sortedStudents();const inactive=state.students.filter(s=>s.inactive);
   return`<div class="top"><div class="grow"><h1>🧸 Students</h1><div class="sub">${st.length} in class</div></div><button class="btn ib" data-action="bulkAdd" aria-label="Paste a list"><span class="i">📋</span><span class="lbl">Paste a list</span></button><button class="btn primary ib" data-action="addStudent" aria-label="Add student"><span class="i">＋</span><span class="lbl">Add student</span></button></div>
   <div class="row wrap pick-chips" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span>${picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true}).split('<label')[0]}
-  <span class="muted small" style="font-weight:700">Show</span>${picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true}).split('<label')[0]}</div>
-  <div class="grid2 pick-mobile">${'<label'+picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true,label:'Sort by'}).split('<label').slice(1).join('<label')}${'<label'+picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true,label:'Show names as'}).split('<label').slice(1).join('<label')}</div>
-  ${st.length?`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
-    <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>{const av=studentAvg(b,s.id);return`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(av)}</span>`}).join('')}</div>
-    ${state.settings.sortBy==='custom'?`<div class="row" style="justify-content:center;margin-top:8px"><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1">◀</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1">▶</button></div>`:''}</div>`).join('')}</div>`
+  <span class="muted small" style="font-weight:700">Show</span>${picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true}).split('<label')[0]}<span class="grow"></span>${viewSwitch('students')}</div>
+  <div class="grid2 pick-mobile three">${'<label'+picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true,label:'Sort by'}).split('<label').slice(1).join('<label')}${'<label'+picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true,label:'Names'}).split('<label').slice(1).join('<label')}${viewSwitch('students')}</div>
+  ${st.length?studentList(st)
   :`<div class="card empty"><div class="big">🧸</div><h3>Your class list is empty</h3><p class="muted">Paste your whole list at once, or add students one by one with a photo.</p><button class="btn primary" data-action="bulkAdd">📋 Paste a list</button></div>`}
   ${inactive.length?`<div class="card" style="margin-top:16px"><h3>Moved away / inactive</h3>${inactive.map(s=>`<div class="list-row">${avatar(s)}<b class="grow">${esc(fullName(s))}</b><button class="btn sm" data-action="student" data-id="${s.id}">Open</button></div>`).join('')}</div>`:''}
   <style>.big-av{width:84px;height:84px;font-size:28px;margin:0 auto;border-width:3px}</style>`;
 };
+function studentList(st){const m=vmode('students');const cust=state.settings.sortBy==='custom';
+  const pills=s=>state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(studentAvg(b,s.id))}</span>`).join('');
+  const mv=s=>cust?`<button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1" aria-label="Move up">${m==='list'?'↑':'◀'}</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1" aria-label="Move down">${m==='list'?'↓':'▶'}</button>`:'';
+  if(m==='list')return`<div class="card listc">${st.map(s=>`<div class="list-row lrow" data-action="student" data-id="${s.id}">${avatar(s)}<div class="mid"><b>${esc(fullName(s))}</b><div class="row wrap" style="gap:4px;margin-top:2px">${pills(s)}</div></div>${mv(s)}<span class="chev"></span></div>`).join('')}</div>`;
+  if(m==='compact')return`<div class="books small">${st.map((s,i)=>`<div class="card book sm" style="animation-delay:${i*20}ms" data-action="student" data-id="${s.id}">${avatar(s)}<b>${esc(s.first)}</b>${cust?`<div class="row" style="justify-content:center;gap:4px;margin-top:6px">${mv(s)}</div>`:''}</div>`).join('')}</div>`;
+  return`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
+    <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${pills(s)}</div>${cust?`<div class="row" style="justify-content:center;margin-top:8px">${mv(s)}</div>`:''}</div>`).join('')}</div>`}
 actions.sortBy=d=>{state.settings.sortBy=d.k;save();render()};
 actions.nameFmt=d=>{state.settings.nameFormat=d.k;save();render()};
 actions.mvStu=(d,el,e)=>{e.stopPropagation();const a=state.students,i=a.findIndex(s=>s.id===d.id),j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()};
@@ -777,13 +852,13 @@ function studentSheet(s){
     <div class="row"><div id="ph" style="cursor:pointer;position:relative">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px">📷</span></div>
       <div class="grow" style="display:grid;gap:8px"><input class="in" name="first" placeholder="First name"><input class="in" name="last" placeholder="Last name"></div></div>
     ${d.photo?'<button class="btn sm ghost" id="rmph" style="justify-self:start">Remove photo</button>':''}
-    <div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
+    ${fold('stu-details','👪 Grown-up & details',`<div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
     <label class="f"><span>Grown-up's name</span><input class="in" name="parent"></label><label class="f"><span>Grown-up's phone</span><input class="in" type="tel" name="phone"></label></div>
-    <label class="f"><span>Grown-up's email</span><input class="in" type="email" name="email"></label>
-    ${!isNew?`<div class="card" style="background:var(--surface2);border:0"><h3>Scores</h3>${books.length?books.map(b=>{const av=studentAvg(b,d.id);return`<div class="list-row"><span>${b.icon}</span><b class="grow">${esc(b.subject)} <span class="muted small" style="color:${tri(b.triId).color}">${esc(tri(b.triId).name)}</span></b><span class="pill">${pct(av)}</span></div>`}).join(''):'<div class="muted">No gradebooks yet.</div>'}</div>
-    <div class="card" style="background:var(--surface2);border:0"><h3>Notes & observations</h3><div class="row"><select class="in" id="ntag" style="max-width:150px">${['📝 Note','🌟 Win','📚 Academic','🤝 Social','💬 Grown-up contact','🩹 Health','⚠️ Behavior'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+    <label class="f" style="margin-top:12px"><span>Grown-up's email</span><input class="in" type="email" name="email"></label>`,{cls:'card inset',sum:esc(d.parent||(d.birthday?'🎂 '+fmtDate(d.birthday):'optional'))})}
+    ${!isNew?`${fold('stu-scores','📊 Scores',`${books.length?books.map(b=>{const av=studentAvg(b,d.id);return`<div class="list-row"><span>${b.icon}</span><b class="grow">${esc(b.subject)} <span class="muted small" style="color:${tri(b.triId).color}">${esc(tri(b.triId).name)}</span></b><span class="pill">${pct(av)}</span></div>`}).join(''):'<div class="muted">No gradebooks yet.</div>'}`,{cls:'card inset',open:true})}
+    ${fold('stu-notes','📝 Notes & observations',`<div class="row"><select class="in" id="ntag" style="max-width:150px">${['📝 Note','🌟 Win','📚 Academic','🤝 Social','💬 Grown-up contact','🩹 Health','⚠️ Behavior'].map(x=>`<option>${x}</option>`).join('')}</select></div>
       <textarea class="in" id="ntext" rows="2" placeholder="What happened today?" style="margin-top:8px"></textarea><button class="btn sm primary" id="nadd" style="margin-top:8px">Add note</button>
-      <div id="nlist" style="margin-top:8px">${notes.map(n=>`<div class="list-row" style="align-items:flex-start"><div class="grow"><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div><button class="icon-btn" data-rmn="${n.id}">🗑</button></div>`).join('')||'<div class="muted small">No notes yet.</div>'}</div></div>
+      <div id="nlist" style="margin-top:8px">${notes.map(n=>`<div class="list-row" style="align-items:flex-start"><div class="grow"><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div><button class="icon-btn" data-rmn="${n.id}">🗑</button></div>`).join('')||'<div class="muted small">No notes yet.</div>'}</div>`,{cls:'card inset',open:true,sum:notes.length?notes.length+' note'+(notes.length>1?'s':''):''})}
     <label class="switch">Moved away / inactive (keeps their grades, hides them) <input type="checkbox" class="tg" name="inactive"></label>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
   onMount:sh=>{bindForm(sh,d);
@@ -810,9 +885,9 @@ views.records=()=>{
     ${state.trimesters.map(t=>{const bs=books.filter(b=>b.triId===t.id&&b.assessments.length);if(!bs.length)return'';return`<div class="card"><h3 style="color:${t.color}">✎ ${esc(t.name)}</h3>${bs.map(b=>`<div style="margin-bottom:10px"><div class="row"><b class="grow">${b.icon} ${esc(b.subject)}</b><span class="pill">${pct(studentAvg(b,sid))}</span></div>
       <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'});color:var(--text)">${esc(a.title)}: <b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`/${a.points}`:''}</span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
     <div class="card"><h3>Notes</h3>${state.notes.filter(n=>n.sid===sid).sort((a,b)=>b.t-a.t).map(n=>`<div class="list-row"><div><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div></div>`).join('')||'<div class="muted">No notes yet — add them from the student card.</div>'}</div>`}
-  if(tab==='assess'){body=books.map(b=>`<div class="card"><h3>${b.icon} ${esc(b.subject)} <span class="small" style="color:${tri(b.triId).color}">✎ ${esc(tri(b.triId).name)}</span></h3>${b.assessments.length?`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-weight:600"><tr class="muted small" style="text-align:left"><th>Assessment</th><th>Date</th><th>Pts</th><th>Graded</th><th>Avg</th><th>Low</th><th>High</th></tr>${b.assessments.map(a=>{const c=colStats(a);return`<tr style="border-top:1px dashed var(--border)"><td style="padding:8px 4px">${esc(a.title)}</td><td>${fmtDate(a.date)}</td><td>${a.points??''}</td><td>${c.graded}/${c.total}</td><td>${pct(c.avg)}</td><td>${pct(c.min)}</td><td>${pct(c.max)}</td></tr>`}).join('')}</table></div>`:'<div class="muted">No assessments yet.</div>'}</div>`).join('')||`<div class="card empty"><div class="big">📝</div><h3>No gradebooks yet</h3></div>`}
+  if(tab==='assess'){body=books.map(b=>`<div class="card"><h3>${b.icon} ${esc(b.subject)} <span class="small" style="color:${tri(b.triId).color}">✎ ${esc(tri(b.triId).name)}</span></h3>${b.assessments.length?b.assessments.map(a=>{const c=colStats(a);const bd=band(c.avg);return`<div class="list-row"><div class="grow" style="min-width:0"><b>${esc(a.title)}</b><div class="muted small">${[fmtDate(a.date),a.points!==''&&a.points!=null?a.points+' pts':'',`${c.graded}/${c.total} graded`,c.min!=null?`low ${pct(c.min)} · high ${pct(c.max)}`:''].filter(Boolean).join(' · ')}</div></div><span class="pill" style="font-size:.9em;${bd?`background:var(--${({g:'good',m:'mid',l:'low'})[bd]});color:var(--text)`:''}">${pct(c.avg)}</span></div>`}).join(''):'<div class="muted">No assessments yet.</div>'}</div>`).join('')||`<div class="card empty"><div class="big">📝</div><h3>No gradebooks yet</h3></div>`}
   if(tab==='history'){const q=(UI.histQ||'').toLowerCase();const items=state.log.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(0,400);let last='';
-    body=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="in" id="hq" type="search" placeholder="Search history (a name, a subject…)" value="${esc(UI.histQ||'')}"><button class="btn" data-action="exportLog">⬇️ CSV</button></div>
+    body=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="in" id="hq" type="search" placeholder="Search history" value="${esc(UI.histQ||'')}"><button class="btn" data-action="exportLog">⬇️ CSV</button></div>
     ${items.map(l=>{const day=new Date(l.t).toDateString();const h=day!==last?`<div style="font-weight:800;margin:12px 0 4px">${new Date(l.t).toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'})}</div>`:'';last=day;return h+`<div class="list-row small"><span class="muted" style="width:64px;flex:none">${new Date(l.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span><span>${({grade:'✏️',student:'🧸',book:'📒',note:'📝',sync:'☁️'})[l.type]||'•'} ${esc(l.text)}</span></div>`}).join('')||'<div class="muted">Every change you make shows up here.</div>'}</div>`}
   return`<div class="top"><div class="grow"><h1>📈 Records</h1><div class="sub">Every grade, note and change — kept safe</div></div></div>${tabs}${body}`;
 };
@@ -929,23 +1004,23 @@ views.print=()=>{
     ${p.source==='book'?`<label class="f"><span>Gradebook</span>${sel('bookId',bs.map(b=>[b.id,`${b.icon} ${esc(b.subject)} · ${esc(tri(b.triId).name)}`]))}</label>
       ${sw('fillNames','Print student names')}${sw('fillHeader','Print subject, standard & assessments')}${sw('fillGrades','Print the grades I already entered')}`:
       `<label class="f"><span>Trimester (header & pen color)</span>${sel('triId',state.trimesters.map(t=>[t.id,esc(t.name)]))}</label>`}
-    <details class="grp" open><summary>📄 Paper</summary><div class="body"><div class="grid2"><label class="f"><span>Size</span>${sel('paper',[['letter','Letter 8.5×11'],['legal','Legal 8.5×14'],['a4','A4']])}</label><label class="f"><span>Direction</span>${sel('orient',[['landscape','Sideways (landscape)'],['portrait','Tall (portrait)']])}</label></div>${num('margin','Margins',10,60)}</div></details>
-    <details class="grp" open><summary>📐 Sizes</summary><div class="body">
+    <details class="grp" data-fold="p-paper" ${UI.folds?.["p-paper"]?"open":""}><summary>📄 Paper <span class="muted small" style="margin-left:auto;margin-right:8px">${({letter:"Letter",legal:"Legal",a4:"A4"})[p.paper]} · ${p.orient==="portrait"?"Tall":"Sideways"}</span></summary><div class="body"><div class="grid2"><label class="f"><span>Size</span>${sel('paper',[['letter','Letter 8.5×11'],['legal','Legal 8.5×14'],['a4','A4']])}</label><label class="f"><span>Direction</span>${sel('orient',[['landscape','Sideways (landscape)'],['portrait','Tall (portrait)']])}</label></div>${num('margin','Margins',10,60)}</div></details>
+    <details class="grp" data-fold="p-sizes" ${UI.folds?.["p-sizes"]===false?"":"open"}><summary>📐 Sizes</summary><div class="body">
       ${num('cols','Grade columns per page',3,30)}${p.source==='book'&&p.fillNames?num('extraRows','Extra blank rows for new students',0,15):num('blankRows','Student rows',5,45)}
       ${num('nameW','Name column width',80,320,5)}${num('titleH','Subject/standard box height',36,140,2)}${num('hTitle','Assessment row height (the big one)',30,160,2)}${num('hRow','Date & points row height',14,48)}
       ${num('rowH','Student row height (0 = fill the page)',0,60)}${num('fontSize','Text size',7,16,.5)}</div></details>
-    <details class="grp"><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['soft','Soft pink'],['theme','Match my app theme'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
+    <details class="grp" data-fold="p-look" ${UI.folds?.["p-look"]?"open":""}><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['soft','Soft pink'],['theme','Match my app theme'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
       ${num('radius','Corner roundness',0,20)}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
       <div class="grid2"><label class="f"><span>“Subject” label</span><input class="in" name="subjectLabel"></label><label class="f"><span>“Standard” label</span><input class="in" name="standardLabel"></label></div>
       <div class="muted small">Row names (Assessment / Date / Points) and extra rows come from the gradebook's 🎛️ Customize.</div></div></details>
-    <details class="grp"><summary>💾 Saved layouts</summary><div class="body"><div class="row"><input class="in" id="pname" placeholder="Name this layout"><button class="btn" data-action="psave">Save</button></div>
+    <details class="grp" data-fold="p-saved" ${UI.folds?.["p-saved"]?"open":""}><summary>💾 Saved layouts</summary><div class="body"><div class="row"><input class="in" id="pname" placeholder="Name this layout"><button class="btn" data-action="psave">Save</button></div>
       ${state.printPresets.map((x,i)=>`<div class="list-row"><b class="grow">${esc(x.name)}</b><button class="btn sm" data-action="pload" data-i="${i}">Use</button><button class="icon-btn" data-action="pdel" data-i="${i}">🗑</button></div>`).join('')}
       <button class="btn sm ghost" data-action="preset" style="justify-self:start">↺ Reset to default</button></div></details>
     <button class="btn soft" data-action="aiOpen" data-id="layout" style="width:100%;margin-top:6px">✨ Describe a layout and let AI set it up</button>
   </div>
   <div class="preview"><canvas id="pv" width="1100" height="850"></canvas>
     <div class="row" style="justify-content:center;margin:10px 0" id="pgnav"></div>
-    <div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="pdf">⬇️ Download PDF</button><button class="btn" data-action="share">📤 Share / Email</button><button class="btn" data-action="printNow">🖨️ Print</button></div>
+    <div class="pbtns"><button class="btn primary" data-action="pdf">⬇️ <span class="hide-m">Download </span>PDF</button><button class="btn" data-action="share">📤 Share<span class="hide-m"> / Email</span></button><button class="btn" data-action="printNow">🖨️ Print</button></div>
     <div class="muted small" style="margin-top:8px">On iPhone/iPad, “Share / Email” opens the share sheet so you can Mail it to yourself.</div></div></div>`;
 };
 let pvTimer;function drawPreview(){const cv=$('#pv');if(!cv)return;const pages=printLayout(state.print);UI.printPage=clamp(UI.printPage||0,0,pages.length-1);const pg=pages[UI.printPage];
@@ -972,14 +1047,14 @@ const COLOR_FIELDS=[['bg','Background'],['surface','Cards'],['surface2','Soft fi
 views.theme=()=>{const t=state.settings.theme;const all=[...Object.entries(PRESETS),...state.settings.customThemes.map((c,i)=>['custom'+i,c])];
   return`<div class="top"><div class="grow"><h1>🎀 Make it yours</h1><div class="sub">Every color, font and little detail — changes save instantly</div></div><button class="btn soft ib" data-action="aiOpen" data-id="theme" aria-label="Make a theme with AI"><span class="i">✨</span><span class="lbl">Make a theme with AI</span></button></div>
   <div class="card"><h3>Themes</h3><div class="presets">${all.map(([k,p])=>`<div class="preset ${t.preset===k?'on':''}" data-action="usePreset" data-k="${k}" style="background:${p.bg};color:${p.text};box-shadow:0 0 0 1.5px ${p.border}"><div class="sw">${['accent','accent2','surface2','good','low'].map(c=>`<i style="background:${p[c]}"></i>`).join('')}</div><b>${esc(p.name)}</b></div>`).join('')}</div></div>
-  <div class="card"><h3>Colors</h3><div class="colors" id="tcol">${COLOR_FIELDS.map(([k,l])=>`<label><input type="color" name="${k}">${l}</label>`).join('')}</div></div>
+  ${fold('th-colors','Colors',`<div class="colors" id="tcol">${COLOR_FIELDS.map(([k,l])=>`<label><input type="color" name="${k}">${l}</label>`).join('')}</div>`,{sum:['accent','accent2','surface2','good','low'].map(c=>`<span class="dot" style="background:${t[c]};margin-left:3px"></span>`).join('')})}
   <div class="card"><h3>Feel</h3><div class="grid2"><label class="f"><span>Font</span><select class="in" name="font">${FONTS.map(([v,l])=>`<option value="${v}" style="font-family:'${v}'">${l}</option>`).join('')}</select></label>
     <label class="f"><span>Background pattern</span><select class="in" name="pattern">${PATTERNS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
     <label class="f"><span>Roundness</span><input type="range" min="4" max="30" name="radius"></label>
     <label class="f"><span>Spacing</span><select class="in" name="density"><option value="dense">Snug</option><option value="comfy">Comfy</option><option value="airy">Roomy</option></select></label></div>
     <label class="switch">Little animations (hearts, bounces, sparkles) <input type="checkbox" class="tg" name="animations"></label></div>
-  <div class="card"><h3>Save & share</h3><div class="row wrap"><input class="in" id="tname" placeholder="Name your theme" style="max-width:220px"><button class="btn primary" data-action="saveTheme">💾 Save as my theme</button><button class="btn" data-action="copyTheme">📋 Copy theme code</button><button class="btn" data-action="pasteTheme">📥 Paste theme code</button></div>
-    ${state.settings.customThemes.length?`<div style="margin-top:10px">${state.settings.customThemes.map((c,i)=>`<div class="list-row"><b class="grow">${esc(c.name)}</b><button class="icon-btn" data-action="delTheme" data-i="${i}">🗑</button></div>`).join('')}</div>`:''}</div>`};
+  ${fold('th-save','💾 Save & share',`<div class="row wrap"><input class="in" id="tname" placeholder="Name your theme" style="max-width:220px"><button class="btn primary" data-action="saveTheme">💾 Save as my theme</button><button class="btn" data-action="copyTheme">📋 Copy theme code</button><button class="btn" data-action="pasteTheme">📥 Paste theme code</button></div>
+    ${state.settings.customThemes.length?`<div style="margin-top:10px">${state.settings.customThemes.map((c,i)=>`<div class="list-row"><b class="grow">${esc(c.name)}</b><button class="icon-btn" data-action="delTheme" data-i="${i}">🗑</button></div>`).join('')}</div>`:''}`)}`};
 after.theme=()=>bindForm($('#main'),state.settings.theme,()=>{state.settings.theme.preset='custom';applyTheme();save()});
 actions.usePreset=d=>{const p=d.k.startsWith('custom')?state.settings.customThemes[+d.k.slice(6)]:PRESETS[d.k];const t=state.settings.theme;Object.assign(t,JSON.parse(JSON.stringify(p)),{preset:d.k});delete t.name;applyTheme();save();render();burst($(`.preset[data-k="${d.k}"]`),10)};
 actions.saveTheme=()=>{const n=$('#tname').value.trim()||`My theme ${state.settings.customThemes.length+1}`;const t={...state.settings.theme,name:n};delete t.preset;state.settings.customThemes.push(t);state.settings.theme.preset='custom'+(state.settings.customThemes.length-1);save();render();toast('Theme saved 🎀')};
@@ -997,7 +1072,7 @@ const AI=()=>{const b=book(UI.bookId)||state.books.find(b=>!b.archived);const s=
   const notes=s?state.notes.filter(n=>n.sid===s.id).slice(-5).map(n=>`- ${n.tag}: ${n.text}`).join('\n'):'';
   return[
   {id:'theme',em:'🎀',title:'Dream up a theme',desc:'Describe a vibe — get a full color theme you can paste right in.',importer:'theme',
-   steps:['Change the words in [brackets] to your vibe.','Tap Copy prompt.','Paste it into ChatGPT, Claude or Gemini.','Copy the code it gives back.','Paste it in the box below and tap Apply.'],
+   steps:['Tap Copy prompt.','Paste it into ChatGPT, Claude or Gemini.','Change the words in [brackets] to your vibe, then send it.','Copy the code it gives back.','Paste it in the box below and tap Apply.'],
    prompt:`Make a color theme for my classroom gradebook app. The vibe: [soft pink and lavender, spring flowers, calm and cozy].
 
 Reply with ONLY a JSON object, no other text, using exactly these keys:
@@ -1005,7 +1080,7 @@ Reply with ONLY a JSON object, no other text, using exactly these keys:
 
 Keep text readable (strong contrast with bg and surface). Use 6-digit hex colors.`},
   {id:'book',em:'📒',title:'Build a gradebook from a standard',desc:'Give it a standard — get a gradebook with kid-friendly assessments.',importer:'book',
-   steps:['Swap in your subject and standard.','Copy the prompt and paste it into your AI.','Copy its answer.','Paste below and tap Apply — a new gradebook appears.'],
+   steps:['Copy the prompt and paste it into your AI.','Swap in your subject and standard in the [brackets], then send.','Copy its answer.','Paste below and tap Apply — a new gradebook appears.'],
    prompt:`I'm a kindergarten teacher. Create a gradebook for this standard.
 Subject: [Math]
 Standard: [K.CC.A.1 Count to 100 by ones and by tens]
@@ -1023,7 +1098,7 @@ Suggest [4] more quick assessments that build on these.
 
 Reply with ONLY JSON: {"assessments":[{"title":"short name","points":10,"date":"YYYY-MM-DD or empty"}]}`},
   {id:'roster',em:'🧸',title:'Clean up a messy class list',desc:'Paste a list from an email or spreadsheet — get students added.',importer:'roster',
-   steps:['Paste your messy list where it says [PASTE HERE].','Copy the prompt into your AI.','Paste its answer below and tap Apply.'],
+   steps:['Copy the prompt into your AI.','Replace [PASTE HERE] with your messy list, then send.','Paste its answer below and tap Apply.'],
    prompt:`Turn this messy class list into clean JSON. Fix capitalization. Keep any grown-up names, emails, phone numbers and birthdays if they are there.
 
 [PASTE HERE]
@@ -1031,7 +1106,7 @@ Reply with ONLY JSON: {"assessments":[{"title":"short name","points":10,"date":"
 Reply with ONLY JSON:
 {"students":[{"first":"","last":"","parent":"","email":"","phone":"","birthday":"YYYY-MM-DD or empty"}]}`},
   {id:'layout',em:'🖨️',title:'Design my printable page',desc:'Describe the page you want — get print settings applied.',importer:'layout',
-   steps:['Describe your perfect page in the [brackets].','Copy the prompt into your AI.','Paste the answer below and tap Apply, then look at the preview.'],
+   steps:['Copy the prompt into your AI.','Describe your perfect page in the [brackets], then send.','Paste the answer below and tap Apply, then look at the preview.'],
    prompt:`Set up a printable gradebook page for me. What I want: [landscape, 15 columns, room for 22 kids, really big boxes for writing assessment names, gray to save ink].
 
 Reply with ONLY JSON using any of these keys (sizes are in points, 72 points = 1 inch):
@@ -1048,18 +1123,18 @@ ${scores||'[scores]'}
 ${notes?'My notes:\n'+notes:''}
 Tone: [cheerful and encouraging]`},
   {id:'rubric',em:'⭐',title:'Make a simple rubric',desc:'A 1–4 kid-friendly rubric you can print or keep.',importer:null,
-   steps:['Fill in the assessment in [brackets].','Copy into your AI.','Copy the result into a note or print it.'],
+   steps:['Copy into your AI.','Fill in the assessment in the [brackets], then send.','Copy the result into a note or print it.'],
    prompt:`Make a simple 4-level rubric (4 = Exceeds, 3 = Meets, 2 = Approaching, 1 = Not yet) for this kindergarten assessment: [Count to 100 by tens].
 For each level give one short, observable sentence a teacher can check in 30 seconds. Also give the points it equals if the assessment is out of [10].`},
   {id:'standards',em:'🗺️',title:'List the standards for a subject',desc:'Get a list you can turn into gradebooks.',importer:'books',
-   steps:['Fill in your state and subject.','Copy into your AI.','Paste the answer below to make one gradebook per standard (no grades yet).'],
+   steps:['Copy into your AI.','Fill in your state and subject in the [brackets], then send.','Paste the answer below to make one gradebook per standard (no grades yet).'],
    prompt:`List the kindergarten [Math] standards for [my state / Common Core] that are usually taught in [Trimester 1].
 Reply with ONLY JSON: {"books":[{"subject":"Math","standard":"code + short description"}]}`},
 ]};
-views.ai=()=>`<div class="top"><div class="grow"><h1>✨ AI Helper</h1><div class="sub">Copy a prompt → paste in any AI → paste the answer back. Nothing is sent anywhere by this app.</div></div></div>
-  <div class="ai-grid">${AI().map((r,i)=>`<div class="card ai-card" style="animation:pop .4s var(--ease) ${i*40}ms both" data-action="aiOpen" data-id="${r.id}"><div class="em">${r.em}</div><h3 style="margin:6px 0 4px">${r.title}</h3><div class="muted">${r.desc}</div>${r.importer?'<span class="pill" style="margin-top:10px;display:inline-block">Auto-applies ✓</span>':''}</div>`).join('')}</div>`;
+views.ai=()=>`<div class="top"><div class="grow"><h1>✨ AI Helper</h1><div class="sub">Copy a prompt → paste in any AI → paste the answer back. Nothing is sent anywhere by this app.</div></div>${viewSwitch('ai',[['cards','Cards'],['list','List']])}</div>
+  ${vmode('ai')==='list'?`<div class="card listc">${AI().map(r=>`<div class="list-row lrow" data-action="aiOpen" data-id="${r.id}"><span class="bub" style="background:var(--surface2)">${r.em}</span><div class="mid"><b>${r.title}</b><div class="std1">${r.desc}</div></div><span class="chev"></span></div>`).join('')}</div>`:''}<div class="ai-grid ${vmode('ai')==='list'?'hide':''}">${AI().map((r,i)=>`<div class="card ai-card" style="animation:pop .4s var(--ease) ${i*40}ms both" data-action="aiOpen" data-id="${r.id}"><div class="em">${r.em}</div><div style="min-width:0"><h3 style="margin:0 0 3px">${r.title}</h3><div class="muted small">${r.desc}</div>${r.importer?'<span class="pill" style="margin-top:8px;display:inline-block">Auto-applies ✓</span>':''}</div></div>`).join('')}</div>`;
 actions.aiOpen=d=>{const r=AI().find(x=>x.id===d.id);if(!r)return;
-  openSheet(`${r.em} ${r.title}`,`<ol class="steps">${r.steps.map(s=>`<li>${s}</li>`).join('')}</ol><pre class="prompt" id="pr" contenteditable="true" spellcheck="false">${esc(r.prompt)}</pre><button class="btn primary" id="cp">📋 Copy prompt</button>
+  openSheet(`${r.em} ${r.title}`,`<ol class="steps">${r.steps.map(s=>`<li>${s}</li>`).join('')}</ol><pre class="prompt" id="pr">${esc(r.prompt)}</pre><button class="btn primary" id="cp">📋 Copy prompt</button>
     ${r.importer?`<label class="f"><span>Paste the AI's answer here</span><textarea class="in" id="ans" rows="5" placeholder='{ ... }'></textarea></label><button class="btn" id="ap">✨ Apply</button>`:''}`,
   {wide:true,onMount:s=>{$('#cp',s).onclick=e=>copyText($('#pr',s).innerText,e.currentTarget);$('#ap',s)&&($('#ap',s).onclick=()=>{try{const o=parseAI($('#ans',s).value);applyImport(r.importer,o);closeSheet()}catch(e){toast(e.message);$('#ans',s).classList.add('shake');setTimeout(()=>$('#ans',s).classList.remove('shake'),400)}})}})};
 function parseAI(txt){txt=String(txt).replace(/```(?:json)?/g,'').trim();const i=Math.min(...['{','['].map(c=>txt.indexOf(c)).filter(x=>x>=0));if(!isFinite(i))throw new Error("Couldn't find the code in that answer");
@@ -1076,21 +1151,21 @@ function applyImport(kind,o){
 function importSheet(kind){openSheet('Paste code',`<textarea class="in" id="ans" rows="8" placeholder='{ ... }'></textarea>`,{foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="ap">Apply</button>`,onMount:s=>{$('#ap',s).onclick=()=>{try{applyImport(kind,parseAI($('#ans',s).value));closeSheet()}catch(e){toast(e.message)}}}})}
 
 /* ---------- Settings ---------- */
-views.settings=()=>{const arch=state.books.filter(b=>b.archived);
+views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.profile;
   return`<div class="top"><div class="grow"><h1>⚙️ Settings</h1></div></div>
-  <div class="card" id="prof"><h3>👩‍🏫 About you (prints on the header)</h3><div class="grid2"><label class="f"><span>Your name</span><input class="in" name="teacher" placeholder="Ms. ___"></label><label class="f"><span>School</span><input class="in" name="school"></label><label class="f"><span>Grade</span><input class="in" name="grade"></label><label class="f"><span>School year</span><input class="in" name="year" placeholder="2026–2027"></label></div></div>
-  <div class="card"><h3>✎ Trimesters & pen colors</h3><div class="muted small" style="margin-bottom:8px">Each trimester gets its own pen color — grades you type show up in that color, on screen and on paper.</div>
-    ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓ Current':'<span class="hide-m">Make </span>current'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}">🗑</button>`:''}</div>`).join('')}
-    <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button></div>
-  <div class="card"><h3>⚡ Quick grade buttons</h3><div class="muted small" style="margin-bottom:6px">Shown as one-tap buttons in Quick grade (separate with commas). Numbers 0 → points are added automatically.</div><input class="in" id="qv" value="${esc(state.settings.quickValues.join(', '))}"></div>
-  ${Install.installed()?'':`<div class="card"><h3>📲 Install as an app</h3><div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button></div>`}
-  <div class="card"><h3>☁️ Sync across devices</h3>${Sync.panel()}</div>
-  <div class="card"><h3>🔒 Privacy</h3><div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
-    <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove passcode</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div></div>
-  <div class="card"><h3>💾 Backup</h3><div class="row wrap"><button class="btn" data-action="backup">⬇️ Download backup</button><button class="btn" data-action="restore">📥 Restore from backup</button></div></div>
-  ${arch.length?`<div class="card"><h3>🗃️ Archived gradebooks</h3>${arch.map(b=>`<div class="list-row">${b.icon} <b class="grow">${esc(b.subject)}</b><button class="btn sm" data-action="unarch" data-id="${b.id}">Bring back</button></div>`).join('')}</div>`:''}
-  <div class="card"><h3>🧹 Start fresh</h3><div class="row wrap"><button class="btn danger" data-action="reset">Erase everything on this device</button></div></div>`};
-after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());
+  ${fold('set-about','👩‍🏫 About you',`<div class="muted small" style="margin-bottom:10px">Prints on the top of every page.</div><div class="grid2" id="prof"><label class="f"><span>Your name</span><input class="in" name="teacher" placeholder="Ms. ___"></label><label class="f"><span>School</span><input class="in" name="school"></label><label class="f"><span>Grade</span><input class="in" name="grade"></label><label class="f"><span>School year</span><input class="in" name="year" placeholder="2026–2027"></label></div>`,{open:!P.teacher,sum:esc(P.teacher||'')})}
+  ${fold('set-tri','✎ Trimesters & pen colors',`<div class="muted small" style="margin-bottom:8px">Each trimester gets its own pen color — grades you type show up in that color, on screen and on paper.</div>
+    ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓<span class="hide-m"> Current</span><span class="show-m"> Now</span>':'<span class="hide-m">Make current</span><span class="show-m">Use</span>'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}" aria-label="Delete">🗑</button>`:''}</div>`).join('')}
+    <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button>`,{sum:`<span class="dot" style="background:${tri(state.activeTri).color}"></span> ${esc(tri(state.activeTri).name)}`})}
+  ${fold('set-quick','⚡ Quick grade buttons',`<div class="muted small" style="margin-bottom:6px">One-tap buttons in Quick grade (separate with commas). Numbers 0 → points are added automatically.</div><input class="in" id="qv" value="${esc(state.settings.quickValues.join(', '))}">`,{sum:esc(state.settings.quickValues.join(' '))})}
+  ${Install.installed()?'':fold('set-install','📲 Install as an app',`<div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button>`,{open:true})}
+  ${fold('set-sync','☁️ Sync across devices',Sync.panel(),{open:true,sum:Sync.user?'On':'Off'})}
+  ${fold('set-priv','🔒 Privacy',`<div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
+    <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div>`,{sum:state.settings.lockHash?'Passcode on':'No passcode'})}
+  ${fold('set-backup','💾 Backup',`<div class="row wrap"><button class="btn" data-action="backup">⬇️ Download backup</button><button class="btn" data-action="restore">📥 Restore</button></div>`)}
+  ${arch.length?fold('set-arch','🗃️ Archived gradebooks',arch.map(b=>`<div class="list-row">${b.icon} <b class="grow">${esc(b.subject)}</b><button class="btn sm" data-action="unarch" data-id="${b.id}">Bring back</button></div>`).join(''),{sum:String(arch.length)}):''}
+  ${fold('set-reset','🧹 Start fresh',`<button class="btn danger" data-action="reset">Erase everything on this device</button>`)}`};
+after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());$$('.fold').forEach(f=>f.style.marginTop='');
   $$('[data-tc]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tc].color=el.value;save()});$$('[data-tn]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tn].name=el.value;save()});
   $('#qv').oninput=e=>{state.settings.quickValues=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);save()};Sync.mount?.()};
 actions.activeTri=d=>{state.activeTri=d.id;save();render();toast(`${tri(d.id).name} is current — new pen color ✎`)};
