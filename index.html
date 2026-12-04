@@ -28,7 +28,7 @@
   --good:#d4f2e4;--mid:#fff1c9;--low:#ffdcdc;
   --r:18px;--font:'Quicksand Variable',system-ui,sans-serif;
   --pad:16px;--cell:44px;
-  --shadow:0 10px 30px -14px color-mix(in srgb,var(--accent) 55%,transparent);
+  --shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 60%,transparent);
   --ease:cubic-bezier(.2,.9,.25,1.15);
   --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -53,7 +53,7 @@ a{color:var(--accent)}
 
 /* ---------- shell ---------- */
 .app{display:grid;grid-template-columns:240px 1fr;min-height:100dvh}
-.side{position:sticky;top:0;height:100dvh;padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1.5px solid var(--border);background:color-mix(in srgb,var(--surface) 75%,transparent);backdrop-filter:blur(10px)}
+.side{position:sticky;top:0;height:100dvh;padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1.5px solid var(--border);background:color-mix(in srgb,var(--surface) 75%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;font-weight:700;font-size:20px}
 .brand .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:20px;box-shadow:var(--shadow)}
 .nav-btn{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;background:none;border-radius:14px;cursor:pointer;font-weight:600;text-align:left;color:var(--text);transition:background .2s,transform .2s var(--ease)}
@@ -68,7 +68,8 @@ main{min-width:0;padding:22px 26px 120px}
   .app{grid-template-columns:1fr}
   .side{display:none}
   main{padding:14px 14px calc(96px + var(--safe-b))}
-  .bottom{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + var(--safe-b));z-index:40;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px);border:1.5px solid var(--border);border-radius:24px;padding:6px;box-shadow:0 12px 30px -12px rgba(0,0,0,.18)}
+  .bottom{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + var(--safe-b));z-index:40;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1.5px solid var(--border);border-radius:24px;padding:6px;box-shadow:0 2px 14px -2px rgba(60,20,40,.14),0 0 0 1px rgba(255,255,255,.4) inset;overflow:visible}
+  .bottom .nav-btn.on{box-shadow:0 3px 8px -3px color-mix(in srgb,var(--accent) 70%,transparent)}
   .bottom .nav-btn{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:11px;border-radius:18px;text-align:center}
   .bottom .nav-btn .ico{font-size:19px;width:auto}
 }
@@ -124,12 +125,20 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .list-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px dashed var(--border)}
 .list-row:last-child{border-bottom:0}
+.pick-sel{display:none;position:relative;margin-bottom:14px}
+.pick-sel select{appearance:none;-webkit-appearance:none;width:100%;padding:12px 44px 12px 16px;border-radius:16px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-weight:700;font-size:16px;box-shadow:0 2px 0 color-mix(in srgb,var(--border) 70%,transparent)}
+.pick-sel .selw{position:relative;display:block}
+.pick-sel .selw::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2.5px solid var(--accent);border-bottom:2.5px solid var(--accent);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.pick-sel .selw .dotp{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none}
+.pick-sel.has-dot select{padding-left:36px}
+.pick-mobile{display:none}
+@media (max-width:820px){.pick-sel{display:block}.pick-chips{display:none!important}.pick-mobile{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}}
 .kbd{font-size:.8em;padding:1px 6px;border-radius:6px;background:var(--surface2);font-weight:700}
 .pill{font-size:.78em;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--muted)}
 
 /* ---------- books ---------- */
 .books{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.book{position:relative;cursor:pointer;overflow:hidden;padding:0;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
+.book{position:relative;cursor:pointer;overflow:hidden;padding:0;isolation:isolate;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
 .book:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:var(--shadow)}
 .book:active{transform:scale(.97)}
 .book .band{height:70px;display:flex;align-items:flex-end;padding:0 16px;position:relative}
@@ -179,7 +188,7 @@ table.grid{border-collapse:separate;border-spacing:0}
 .grid tfoot td,.grid tfoot th{background:var(--surface2);font-weight:800;text-align:center;height:38px;font-size:.88em;color:var(--muted)}
 .grid tfoot .sc{text-align:right;padding-right:12px;background:var(--surface2)}
 .grid tr:hover .sc{background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
-@media (max-width:820px){.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 12px;padding:2px 14px;scrollbar-width:none}.toolbar::-webkit-scrollbar{display:none}.toolbar .grow{display:none}.grid .sc{min-width:118px;max-width:140px}.grid tbody .sc{padding:4px 6px}.grid .nm{gap:6px;font-size:.88em;line-height:1.15}.grid .nm .avatar{width:26px;height:26px;font-size:10px}.grid thead .sc{padding:0 8px;font-size:.7em}.grid td.avg,.grid th.avgh{position:static;min-width:56px}.grid thead th.col{min-width:64px}}
+@media (max-width:820px){.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:-6px -14px 0;padding:6px 14px 18px;scrollbar-width:none}.toolbar::-webkit-scrollbar{display:none}.toolbar .grow{display:none}.grid .sc{min-width:118px;max-width:140px}.grid tbody .sc{padding:4px 6px}.grid .nm{gap:6px;font-size:.88em;line-height:1.15}.grid .nm .avatar{width:26px;height:26px;font-size:10px}.grid thead .sc{padding:0 8px;font-size:.7em}.grid td.avg,.grid th.avgh{position:static;min-width:56px}.grid thead th.col{min-width:64px}}
 
 /* ---------- quick grade ---------- */
 .quick{max-width:560px;margin:0 auto;text-align:center}
@@ -228,7 +237,7 @@ pre.prompt{white-space:pre-wrap;background:var(--surface2);border-radius:14px;pa
 
 /* ---------- sheet ---------- */
 .sheet-wrap{position:fixed;inset:0;z-index:100;display:grid;place-items:center}
-.sheet-backdrop{position:absolute;inset:0;background:rgba(60,30,45,.28);backdrop-filter:blur(3px);opacity:0;transition:opacity .3s}
+.sheet-backdrop{position:absolute;inset:0;background:rgba(60,30,45,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .3s}
 .sheet-wrap.open .sheet-backdrop{opacity:1}
 .sheet{position:relative;width:min(560px,94vw);max-height:88dvh;display:flex;flex-direction:column;background:var(--surface);border-radius:24px;box-shadow:0 30px 70px -20px rgba(60,20,40,.4);transform:scale(.92) translateY(20px);opacity:0;transition:transform .38s var(--ease),opacity .25s}
 .sheet.wide{width:min(820px,94vw)}
@@ -468,6 +477,16 @@ document.addEventListener('click',e=>{
 });
 function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>${Install.installed()?'':'<button class="btn soft" data-action="install" data-close style="width:100%">📲 Install as an app</button>'}`)}
 
+/* chips on desktop, a dropdown on phones */
+function picker(action,key,opts,cur,{label='',cls='row wrap',style='margin-bottom:16px',seg=false}={}){
+  const c=opts.find(o=>o.v===cur);
+  const chips=seg?`<div class="seg pick-chips">${opts.map(o=>`<button class="${o.v===cur?'on':''}" data-action="${action}" data-${key}="${esc(o.v)}">${o.l}</button>`).join('')}</div>`
+    :`<div class="${cls} pick-chips" style="${style}">${opts.map(o=>`<button class="chip ${o.v===cur?'on':''}" data-action="${action}" data-${key}="${esc(o.v)}">${o.dot?`<span class="dot" style="background:${o.dot}"></span>`:''}${o.l}</button>`).join('')}</div>`;
+  const sel=`<label class="pick-sel ${c?.dot?'has-dot':''}">${label?`<span class="muted small" style="font-weight:700;display:block;margin:0 0 5px 2px">${label}</span>`:''}<span class="selw">${c?.dot?`<span class="dot dotp" style="background:${c.dot}"></span>`:''}<select data-pick="${action}" data-key="${key}" aria-label="${esc(label||action)}">${opts.map(o=>`<option value="${esc(o.v)}" ${o.v===cur?'selected':''}>${o.t!=null?esc(o.t):o.l.replace(/<[^>]+>/g,'')}</option>`).join('')}</select></span></label>`;
+  return chips+sel;
+}
+document.addEventListener('change',e=>{const s=e.target.closest('select[data-pick]');if(!s)return;actions[s.dataset.pick]?.({[s.dataset.key]:s.value},s,e)});
+
 /* ======================================================================
    VIEWS
    ====================================================================== */
@@ -479,10 +498,10 @@ views.books=()=>{
   const list=state.books.filter(b=>!b.archived&&(f==='all'||b.triId===(f==='active'?act:f)));
   const hr=new Date().getHours(),hi=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
   const name=state.profile.teacher?`, ${esc(state.profile.teacher)}`:'';
-  const chips=[['active','Current'],['all','All'],...state.trimesters.map(t=>[t.id,t.name])].map(([id,l])=>{const t=state.trimesters.find(x=>x.id===id);return`<button class="chip ${f===id?'on':''}" data-action="triFilter" data-id="${id}">${t?`<span class="dot" style="background:${t.color}"></span>`:''}${esc(l)}</button>`}).join('');
+  const chips=picker('triFilter','id',[{v:'active',l:'Current',t:`Current (${tri(act).name})`,dot:tri(act).color},{v:'all',l:'All trimesters'},...state.trimesters.map(t=>({v:t.id,l:esc(t.name),t:t.name,dot:t.color}))],f,{label:'Showing'});
   const onboard=!state.students.length?`<div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,var(--surface),var(--surface2))"><div class="row wrap"><div class="grow"><h3 style="margin:0">Welcome! Let's set up your class 🌷</h3><div class="muted">Add your students first, or peek around with a pretend class.</div></div><button class="btn primary" data-action="bulkAdd">🧸 Add my students</button><button class="btn" data-action="sample">Try a sample class</button></div></div>`:'';
   return`<div class="top"><div class="grow"><h1>${hi}${name} 🌸</h1><div class="sub">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})} · <span style="color:${tri(act).color}">✎ ${esc(tri(act).name)} pen</span></div></div><button class="btn primary" data-action="newBook">＋ New gradebook</button></div>
-  ${onboard}<div class="row wrap" style="margin-bottom:16px">${chips}</div>
+  ${onboard}${chips}
   <div class="books">${list.map((b,i)=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="card book" style="animation-delay:${i*45}ms" data-action="openBook" data-id="${b.id}">
     <div class="band" style="background:linear-gradient(135deg,${b.color},${mix(b.color,'#ffffff',.45)})"><span class="emo">${b.icon||'📒'}</span></div>
     <div class="bd"><h3>${esc(b.subject||'Untitled')}</h3><div class="std">${esc(b.standard||'No standard yet')}</div>
@@ -677,8 +696,9 @@ actions.qnext=()=>{const q=UI.quick,st=sortedStudents();const b=book(q.bookId),a
 views.students=()=>{
   const st=sortedStudents();const inactive=state.students.filter(s=>s.inactive);
   return`<div class="top"><div class="grow"><h1>🧸 Students</h1><div class="sub">${st.length} in class</div></div><button class="btn" data-action="bulkAdd">📋 Paste a list</button><button class="btn primary" data-action="addStudent">＋ Add student</button></div>
-  <div class="row wrap" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span><div class="seg">${[['first','First name'],['last','Last name'],['custom','My order']].map(([k,l])=>`<button class="${state.settings.sortBy===k?'on':''}" data-action="sortBy" data-k="${k}">${l}</button>`).join('')}</div>
-  <span class="muted small" style="font-weight:700">Show</span><div class="seg">${[['first-last','First Last'],['last-first','Last, First']].map(([k,l])=>`<button class="${state.settings.nameFormat===k?'on':''}" data-action="nameFmt" data-k="${k}">${l}</button>`).join('')}</div></div>
+  <div class="row wrap pick-chips" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span>${picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true}).split('<label')[0]}
+  <span class="muted small" style="font-weight:700">Show</span>${picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true}).split('<label')[0]}</div>
+  <div class="grid2 pick-mobile">${'<label'+picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true,label:'Sort by'}).split('<label').slice(1).join('<label')}${'<label'+picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true,label:'Show names as'}).split('<label').slice(1).join('<label')}</div>
   ${st.length?`<div class="books" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
     <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>{const av=studentAvg(b,s.id);return`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(av)}</span>`}).join('')}</div>
     ${state.settings.sortBy==='custom'?`<div class="row" style="justify-content:center;margin-top:8px"><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1">◀</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1">▶</button></div>`:''}</div>`).join('')}</div>`
@@ -727,10 +747,10 @@ function shrinkImage(file,size){return new Promise((res,rej)=>{const img=new Ima
 
 /* ---------- Records ---------- */
 views.records=()=>{
-  const tab=UI.recTab;const tabs=[['students','🧸 By student'],['assess','📝 By assessment'],['history','🕰️ History']].map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-action="recTab" data-k="${k}">${l}</button>`).join('');
+  const tab=UI.recTab;const tabs=picker('recTab','k',[{v:'students',l:'🧸 By student'},{v:'assess',l:'📝 By assessment'},{v:'history',l:'🕰️ History'}],tab,{label:'View',style:'margin-bottom:14px'});
   let body='';const books=state.books.filter(b=>!b.archived);
   if(tab==='students'){const st=sortedStudents();const sid=UI.recSid&&student(UI.recSid)?UI.recSid:st[0]?.id;const s=student(sid);
-    body=!st.length?`<div class="card empty"><div class="big">📈</div><h3>No students yet</h3></div>`:`<div class="row wrap" style="margin-bottom:14px">${st.map(x=>`<button class="chip ${x.id===sid?'on':''}" data-action="recSid" data-id="${x.id}">${esc(x.first)}</button>`).join('')}</div>
+    body=!st.length?`<div class="card empty"><div class="big">📈</div><h3>No students yet</h3></div>`:`${picker('recSid','id',st.map(x=>({v:x.id,l:esc(x.first),t:fullName(x)})),sid,{label:'Student',style:'margin-bottom:14px'})}
     <div class="card"><div class="row">${avatar(s)}<div class="grow"><h3 style="margin:0">${esc(fullName(s))}</h3><div class="muted small">${s.parent?`Grown-up: ${esc(s.parent)} `:''}${s.email?`· ${esc(s.email)}`:''}</div></div><button class="btn sm soft" data-action="aiOpen" data-id="parent">✨ Parent note</button></div></div>
     ${state.trimesters.map(t=>{const bs=books.filter(b=>b.triId===t.id&&b.assessments.length);if(!bs.length)return'';return`<div class="card"><h3 style="color:${t.color}">✎ ${esc(t.name)}</h3>${bs.map(b=>`<div style="margin-bottom:10px"><div class="row"><b class="grow">${b.icon} ${esc(b.subject)}</b><span class="pill">${pct(studentAvg(b,sid))}</span></div>
       <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'});color:var(--text)">${esc(a.title)}: <b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`/${a.points}`:''}</span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
@@ -739,7 +759,7 @@ views.records=()=>{
   if(tab==='history'){const q=(UI.histQ||'').toLowerCase();const items=state.log.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(0,400);let last='';
     body=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="in" id="hq" type="search" placeholder="Search history (a name, a subject…)" value="${esc(UI.histQ||'')}"><button class="btn" data-action="exportLog">⬇️ CSV</button></div>
     ${items.map(l=>{const day=new Date(l.t).toDateString();const h=day!==last?`<div style="font-weight:800;margin:12px 0 4px">${new Date(l.t).toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'})}</div>`:'';last=day;return h+`<div class="list-row small"><span class="muted" style="width:64px;flex:none">${new Date(l.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span><span>${({grade:'✏️',student:'🧸',book:'📒',note:'📝',sync:'☁️'})[l.type]||'•'} ${esc(l.text)}</span></div>`}).join('')||'<div class="muted">Every change you make shows up here.</div>'}</div>`}
-  return`<div class="top"><div class="grow"><h1>📈 Records</h1><div class="sub">Every grade, note and change — kept safe</div></div></div><div class="tabs">${tabs}</div>${body}`;
+  return`<div class="top"><div class="grow"><h1>📈 Records</h1><div class="sub">Every grade, note and change — kept safe</div></div></div>${tabs}${body}`;
 };
 after.records=()=>{const h=$('#hq');h?.addEventListener('input',()=>{UI.histQ=h.value;const p=h.selectionStart;render();const n=$('#hq');n.focus();n.setSelectionRange(p,p)})};
 actions.recTab=d=>{UI.recTab=d.k;saveUI();render()};actions.recSid=d=>{UI.recSid=d.id;saveUI();render()};
