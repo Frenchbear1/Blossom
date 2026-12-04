@@ -266,6 +266,13 @@ th.drop-a{box-shadow:inset 4px 0 0 var(--accent)!important}th.drop-b{box-shadow:
 .clean-icons .wic .lci,.clean-icons .cfm-ic .lci{color:var(--accent)}
 .clean-icons .empty .big .lci{color:var(--accent);font-size:44px}
 .clean-icons .brand .logo .lci{color:#fff}
+/* score chips: a soft light backdrop behind the number that fades into the colored pill, so ink colors stay readable */
+.spill{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 10px;color:var(--text)}
+.spill .sv{display:inline-flex;align-items:baseline;gap:1px;padding:2px 9px 2px 14px;border-radius:999px;font-weight:800;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--surface) 92%,transparent) 12px)}
+.spill .sp{color:var(--muted);font-weight:700}
+.grid td.cell .gv{display:inline-block;min-width:2em;padding:2px 8px;border-radius:10px;line-height:1.35}
+.grid td.cell.g .gv,.grid td.cell.m .gv,.grid td.cell.l .gv{background:radial-gradient(closest-side,color-mix(in srgb,var(--surface) 90%,transparent) 55%,color-mix(in srgb,var(--surface) 0%,transparent))}
 /* ---------- books ---------- */
 .books{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .book{position:relative;cursor:pointer;overflow:hidden;padding:0;isolation:isolate;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
@@ -831,7 +838,7 @@ views.book=()=>{
   `<div class="grid-scroll"><table class="grid" id="grid"><thead>${head}</thead><tbody>${body}</tbody>${foot}</table></div>
   <div class="muted small" style="margin-top:8px"><span class="hide-m">Tip: click a box and type · <span class="kbd">Enter</span> moves down · <span class="kbd">Tab</span> moves right · </span><span class="show-m">Tap a box to type a grade · </span>✓ ✗ A (absent) work too · tap a column name to edit it.</div>`;
 };
-function cellHTML(a,sid,ink){const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);const cls=state.settings.colorCode?band(f):'';return`<td class="cell ${cls} ${isExcused(v)?'x':''}" tabindex="0" data-aid="${a.id}" data-sid="${sid}" style="color:${ink}">${esc(v)}</td>`}
+function cellHTML(a,sid,ink){const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);const cls=state.settings.colorCode?band(f):'';return`<td class="cell ${cls} ${isExcused(v)?'x':''}" tabindex="0" data-aid="${a.id}" data-sid="${sid}" style="color:${ink}">${v===''?'':`<span class="gv">${esc(v)}</span>`}</td>`}
 function bookTop(b){const t=tri(b.triId);return`<div class="top"><button class="icon-btn" data-go="books" aria-label="Back">←</button>
   <div class="grow" data-action="editBook" style="cursor:pointer;min-width:200px"><h1>${b.icon||''} ${esc(b.subject)}</h1><div class="sub">${esc(b.standard||'Tap to add a standard')} · <span style="color:${t.color}">✎ ${esc(t.name)}</span></div></div></div>
   <div class="toolbar"><button class="btn primary" data-action="addCol">＋ Assessment</button><button class="btn" data-action="quick" ${b.assessments.length?'':'disabled'}>⚡ Quick grade</button><button class="btn" data-action="printBook">🖨️ Print</button><button class="btn" data-action="customize">🎛️ Customize</button><button class="btn" data-action="bookMore">⋯</button><span class="grow"></span><button class="btn ghost" data-action="undo" title="Undo">↩️ Undo</button></div>`}
@@ -875,7 +882,7 @@ function editCell(td,initial){
 }
 function paintCell(td,flash){td.style.width=td.style.minWidth=td.style.maxWidth='';
   const{aid,sid}=td.dataset;const b=state.books.find(b=>b.assessments.some(a=>a.id===aid));if(!b)return;const a=b.assessments.find(x=>x.id===aid);
-  const v=getGrade(aid,sid),f=scoreOf(v,a.points);td.className=`cell ${state.settings.colorCode?band(f):''} ${isExcused(v)?'x':''}`;td.textContent=v;
+  const v=getGrade(aid,sid),f=scoreOf(v,a.points);td.className=`cell ${state.settings.colorCode?band(f):''} ${isExcused(v)?'x':''}`;td.innerHTML=v===''?'':`<span class="gv">${esc(v)}</span>`;
   if(flash){td.classList.add('flash');setTimeout(()=>td.classList.remove('flash'),500)}
   const avg=$('td.avg',td.parentElement);if(avg)avg.textContent=pct(studentAvg(b,sid));
   const ca=$(`[data-cavg="${aid}"]`);const cs=colStats(a);if(ca)ca.textContent=pct(cs.avg);
@@ -1087,7 +1094,7 @@ views.records=()=>{
     body=!st.length?`<div class="card empty"><div class="big">📈</div><h3>No students yet</h3></div>`:`${picker('recSid','id',st.map(x=>({v:x.id,l:esc(x.first),t:fullName(x)})),sid,{label:'Student',style:'margin-bottom:14px'})}
     <div class="card"><div class="row">${avatar(s)}<div class="grow"><h3 style="margin:0">${esc(fullName(s))}</h3><div class="muted small">${s.parent?`Grown-up: ${esc(s.parent)} `:''}${s.email?`· ${esc(s.email)}`:''}</div></div><button class="btn sm soft" data-action="aiOpen" data-id="parent">✨ Parent note</button></div></div>
     ${state.trimesters.map(t=>{const bs=books.filter(b=>b.triId===t.id&&b.assessments.length);if(!bs.length)return'';return`<div class="card"><h3 style="color:${t.color}">✎ ${esc(t.name)}</h3>${bs.map(b=>`<div style="margin-bottom:10px"><div class="row"><b class="grow">${b.icon} ${esc(b.subject)}</b><span class="pill">${pct(studentAvg(b,sid))}</span></div>
-      <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'});color:var(--text)">${esc(a.title)}: <b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`/${a.points}`:''}</span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
+      <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill spill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'})">${esc(a.title)}<span class="sv"><b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`<span class="sp">/${a.points}</span>`:''}</span></span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
     <div class="card"><h3>Notes</h3>${state.notes.filter(n=>n.sid===sid).sort((a,b)=>b.t-a.t).map(n=>`<div class="list-row"><div><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div></div>`).join('')||'<div class="muted">No notes yet — add them from the student card.</div>'}</div>`}
   if(tab==='assess'){body=books.map(b=>`<div class="card"><h3>${b.icon} ${esc(b.subject)} <span class="small" style="color:${tri(b.triId).color}">✎ ${esc(tri(b.triId).name)}</span></h3>${b.assessments.length?b.assessments.map(a=>{const c=colStats(a);const bd=band(c.avg);return`<div class="list-row"><div class="grow" style="min-width:0"><b>${esc(a.title)}</b><div class="muted small">${[fmtDate(a.date),a.points!==''&&a.points!=null?a.points+' pts':'',`${c.graded}/${c.total} graded`,c.min!=null?`low ${pct(c.min)} · high ${pct(c.max)}`:''].filter(Boolean).join(' · ')}</div></div><span class="pill" style="font-size:.9em;${bd?`background:var(--${({g:'good',m:'mid',l:'low'})[bd]});color:var(--text)`:''}">${pct(c.avg)}</span></div>`}).join(''):'<div class="muted">No assessments yet.</div>'}</div>`).join('')||`<div class="card empty"><div class="big">📝</div><h3>No gradebooks yet</h3></div>`}
   if(tab==='history'){const q=(UI.histQ||'').toLowerCase();const items=state.log.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(0,400);let last='';
