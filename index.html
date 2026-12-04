@@ -665,7 +665,7 @@ function openSheet(title,body,{foot='',wide=false,onMount,onClose}={}){
   const sh=$('.sheet',w),bd=$('.sheet-backdrop',w);let sx=0,sy=0,y0=0,dy=0,t0=0,mode=null;
   const scrolledAbove=t=>{for(let n=t;n&&n!==sh;n=n.parentElement){if(n.scrollTop>0)return true}return false};
   sh.addEventListener('touchstart',e=>{if(innerWidth>820||e.touches.length>1){mode='no';return}const t=e.touches[0];sx=t.clientX;sy=t.clientY;dy=0;
-    const tag=e.target.closest('input,select,textarea,[contenteditable],input[type=range]');mode=(scrolledAbove(e.target)||(tag&&tag.type==='range'))?'no':null},{passive:true});
+    const tag=e.target.closest('input,select,textarea,[contenteditable],input[type=range]');mode=(scrolledAbove(e.target)||(tag&&tag.type==='range')||e.target.closest('.dh'))?'no':null},{passive:true}); // dragging a ⠿ handle never pulls the sheet down
   sh.addEventListener('touchmove',e=>{if(mode==='no')return;const t=e.touches[0],mx=t.clientX-sx,my=t.clientY-sy;
     if(mode===null){if(Math.abs(mx)<6&&Math.abs(my)<6)return;if(my>0&&Math.abs(my)>Math.abs(mx)&&!scrolledAbove(e.target)){mode='drag';y0=t.clientY;t0=performance.now();sh.classList.add('dragging');document.activeElement?.blur?.()}else{mode='no';return}}
     if(mode==='drag'){e.preventDefault();dy=Math.max(0,t.clientY-y0);sh.style.transform=`translateY(${dy}px)`;bd.style.opacity=String(1-Math.min(dy/400,.8))}},{passive:false});
