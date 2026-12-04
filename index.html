@@ -195,6 +195,8 @@ label.f,.grid2>*,.grid3>*{min-width:0}
 .pick-sel.has-dot select{padding-left:36px}
 .pick-mobile{display:none}
 @media (max-width:820px){.pick-sel{display:block}.pick-chips{display:none!important}.pick-mobile{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}}
+.kbtn{border:1.5px solid var(--border);cursor:pointer;color:var(--text);min-width:22px}.kbtn:hover{border-color:var(--accent)}
+.qx{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0 2px;margin-right:-4px}
 .kbd{font-size:.8em;padding:1px 6px;border-radius:6px;background:var(--surface2);font-weight:700}
 .pill{font-size:.78em;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--muted)}
 
@@ -261,11 +263,10 @@ label.f,.grid2>*,.grid3>*{min-width:0}
 
 /* ---------- grid ---------- */
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.grid-scroll{width:fit-content;max-width:100%;overflow:auto;max-height:calc(100dvh - 230px);border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface);-webkit-overflow-scrolling:touch}
-@media (max-width:820px){.grid-scroll{max-height:calc(100dvh - 270px - var(--safe-b))}}
+.grid-scroll{width:fit-content;max-width:100%;overflow-x:auto;overflow-y:hidden;border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface);-webkit-overflow-scrolling:touch}
 table.grid{border-collapse:separate;border-spacing:0}
 .grid th,.grid td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:0}
-.grid thead th{position:sticky;top:0;z-index:2;background:var(--surface2);font-weight:700;font-size:.86em}
+.grid thead th{position:sticky;z-index:2;background:var(--surface2);font-weight:700;font-size:.86em}
 .grid thead tr:first-child th{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
 .grid .sc{position:sticky;left:0;z-index:3;background:var(--surface);min-width:190px;max-width:240px}
 .grid thead .sc{z-index:4;text-align:right;padding:0 12px;color:var(--muted);font-size:.8em;text-transform:uppercase;letter-spacing:.05em}
@@ -290,6 +291,7 @@ table.grid{border-collapse:separate;border-spacing:0}
 .grid td.cell input{width:100%;height:100%;border:0;outline:none;text-align:center;font-weight:800;font-size:16px;background:var(--surface);box-shadow:inset 0 0 0 2.5px var(--accent);border-radius:4px}
 .grid td.avg,.grid th.avgh{min-width:70px;text-align:center;font-weight:800;background:var(--surface2);position:sticky;right:0;z-index:1}
 .grid th.avgh{z-index:3}
+.grid thead.floating tr:last-child th{box-shadow:0 6px 10px -8px rgba(60,20,40,.35)}
 .grid tfoot td,.grid tfoot th{background:var(--surface2);font-weight:800;text-align:center;height:38px;font-size:.88em;color:var(--muted)}
 .grid tfoot .sc{text-align:right;padding-right:12px;background:var(--surface2)}
 .grid tr:hover .sc{background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
@@ -305,7 +307,8 @@ table.grid{border-collapse:separate;border-spacing:0}
 .qcard h2{font-size:30px}
 .qval{font-size:44px;font-weight:800;min-height:60px;margin:6px 0 14px}
 .qchips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.qchips .chip{font-size:20px;min-width:58px;justify-content:center;padding:12px 16px}
+.qchips .chip{font-size:20px;min-width:58px;justify-content:center;padding:12px 16px;position:relative}
+.kk{position:absolute;top:-7px;right:-5px;font-size:10px;font-weight:800;background:var(--surface);color:var(--muted);border:1.5px solid var(--border);border-radius:7px;padding:0 5px;line-height:16px}
 
 /* ---------- print ---------- */
 .print-wrap{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
@@ -482,7 +485,7 @@ const defaultState=()=>({
   trimesters:[{id:'t1',name:'Trimester 1',color:'#e0559a'},{id:'t2',name:'Trimester 2',color:'#7c5cc9'},{id:'t3',name:'Trimester 3',color:'#1e9c8c'}],
   activeTri:'t1',students:[],books:[],grades:{},notes:[],log:[],
   settings:{theme:{preset:'petal',...PRESETS.petal,font:'Quicksand Variable',radius:18,density:'comfy',animations:true},
-    customThemes:[],quickValues:['✓','✗','A'],colorCode:true,good:80,mid:60,nameFormat:'first-last',sortBy:'first',lockHash:'',cellSize:'m',views:{}},
+    customThemes:[],quickValues:['✓','✗','A'],colorCode:true,good:80,mid:60,nameFormat:'first-last',sortBy:'first',lockHash:'',cellSize:'m',views:{},quickKeys:{}},
   print:defaultPrint(),printPresets:[]
 });
 let state=load();
@@ -727,16 +730,22 @@ views.book=()=>{
 function cellHTML(a,sid,ink){const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);const cls=state.settings.colorCode?band(f):'';return`<td class="cell ${cls} ${isExcused(v)?'x':''}" tabindex="0" data-aid="${a.id}" data-sid="${sid}" style="color:${ink}">${esc(v)}</td>`}
 function bookTop(b){const t=tri(b.triId);return`<div class="top"><button class="icon-btn" data-go="books" aria-label="Back">←</button>
   <div class="grow" data-action="editBook" style="cursor:pointer;min-width:200px"><h1>${b.icon||''} ${esc(b.subject)}</h1><div class="sub">${esc(b.standard||'Tap to add a standard')} · <span style="color:${t.color}">✎ ${esc(t.name)}</span></div></div></div>
-  <div class="toolbar"><button class="btn primary" data-action="addCol">＋ Assessment</button><button class="btn" data-action="quick" ${b.assessments.length?'':'disabled'}>⚡ Quick grade</button><button class="btn" data-action="printBook">🖨️ Print</button><button class="btn" data-action="customize">🎛️ Customize</button><button class="btn" data-action="bookMore">⋯</button><span class="grow"></span><button class="btn ghost" data-action="undo" title="Undo">↶ Undo</button></div>`}
+  <div class="toolbar"><button class="btn primary" data-action="addCol">＋ Assessment</button><button class="btn" data-action="quick" ${b.assessments.length?'':'disabled'}>⚡ Quick grade</button><button class="btn" data-action="printBook">🖨️ Print</button><button class="btn" data-action="customize">🎛️ Customize</button><button class="btn" data-action="bookMore">⋯</button><span class="grow"></span><button class="btn ghost" data-action="undo" title="Undo">↩️ Undo</button></div>`}
 after.book=()=>{
   const g=$('#grid');if(!g)return;
-  let top=0;$$('thead tr',g).forEach(tr=>{$$('th',tr).forEach(th=>{if(!th.rowSpan||th.rowSpan===1||tr===g.tHead.rows[0])th.style.top=top+'px'});top+=tr.getBoundingClientRect().height});
+  // the table grows with the page (no inner scroll box); its header rows follow you down as you scroll the page
+  const ths=$$('thead th',g);let raf=0;
+  const follow=()=>{raf=0;if(!g.isConnected){removeEventListener('scroll',onS);return}const r=g.getBoundingClientRect(),hh=g.tHead.offsetHeight,fh=g.tFoot?.offsetHeight||0;
+    const off=Math.max(0,Math.min(-r.top,r.height-hh-fh-(g.tBodies[0].rows[0]?.offsetHeight||0)));const t=off?`translateY(${off}px)`:'';ths.forEach(th=>th.style.transform=t);g.tHead.classList.toggle('floating',off>0)};
+  const onS=()=>{if(!raf)raf=requestAnimationFrame(follow)};addEventListener('scroll',onS,{passive:true});follow();
   g.addEventListener('click',e=>{const td=e.target.closest('td.cell');if(td)editCell(td)});
   g.addEventListener('keydown',e=>{const td=e.target.closest('td.cell');if(!td||e.target.tagName==='INPUT')return;
     const dir={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(dir){e.preventDefault();neighbor(td,dir)?.focus();return}
     if(e.key==='Enter'){e.preventDefault();editCell(td);return}
     if(e.key==='Backspace'||e.key==='Delete'){setGrade(td.dataset.aid,td.dataset.sid,'');paintCell(td);return}
-    if(e.key.length===1&&!e.metaKey&&!e.ctrlKey){editCell(td,e.key);e.preventDefault()}});
+    if(e.key.length===1&&!e.metaKey&&!e.ctrlKey){e.preventDefault();const v=quickKeys().map[e.key.toUpperCase()];
+      if(v!==undefined&&!/\d/.test(e.key)){setGrade(td.dataset.aid,td.dataset.sid,v);paintCell(td,true);(neighbor(td,'down')||td).focus();return}
+      editCell(td,e.key)}});
 };
 function neighbor(td,dir){const tr=td.parentElement,i=[...tr.children].indexOf(td);
   if(dir==='left'||dir==='right'){const n=tr.children[i+(dir==='left'?-1:1)];return n?.classList.contains('cell')?n:null}
@@ -759,7 +768,7 @@ function paintCell(td,flash){
   if(flash&&cs.graded===cs.total&&v!==''){const th=$(`th.col[data-id="${aid}"]`);burst(th||td,16);toast(`“${a.title}” is all graded! 🎉`)}
 }
 actions.editBook=()=>bookSheet(book(UI.bookId));
-actions.undo=()=>{const u=undoStack.pop();if(!u)return toast('Nothing to undo');setGrade(u.aid,u.sid,u.prev,{silent:true});render();toast('Undone ↶')};
+actions.undo=()=>{const u=undoStack.pop();if(!u)return toast('Nothing to undo');setGrade(u.aid,u.sid,u.prev,{silent:true});render();toast('Undone ↩️')};
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&document.activeElement?.tagName!=='INPUT'&&UI.view==='book'){e.preventDefault();actions.undo()}});
 actions.student=d=>studentSheet(student(d.id));
 actions.addCol=()=>colSheet(book(UI.bookId),null);
@@ -842,11 +851,48 @@ views.quick=()=>{
   <div class="bar" style="margin:0 0 6px"><i style="width:${cs.total?cs.graded/cs.total*100:0}%"></i></div><div class="muted small" style="font-weight:700">${cs.graded} of ${cs.total} graded · student ${q.idx+1} of ${st.length}</div>
   <div class="card qcard ${q.dir<0?'back':''}" style="margin-top:14px">${avatar(s)}<h2>${esc(fullName(s))}</h2>
     <div class="qval" id="qv" style="color:${ink}">${esc(v)||'<span class="muted" style="font-size:22px">tap a score</span>'}</div>
-    <div class="qchips">${[...nums,...state.settings.quickValues].map(x=>`<button class="chip ${v===x?'on':''}" data-action="qset" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div class="qchips">${nums.map(x=>`<button class="chip ${v===x?'on':''}" data-action="qset" data-v="${esc(x)}">${esc(x)}</button>`).join('')}${quickKeys().list.filter(o=>!nums.includes(String(o.v))).map(o=>`<button class="chip ${v===o.v?'on':''}" data-action="qset" data-v="${esc(o.v)}">${esc(o.v)}${o.k&&o.k!==String(o.v).toUpperCase()?`<span class="kk">${esc(o.k)}</span>`:''}</button>`).join('')}</div>
+    <div class="muted small hide-m" style="margin-top:10px">⌨️ Type a key to grade: ${pts>0&&pts<=9?'0–'+pts+', ':'numbers + Enter, '}${quickKeys().list.filter(o=>o.k).map(o=>`<span class="kbd">${esc(o.k)}</span> ${esc(o.v)}`).join(' · ')} · <span class="kbd">←</span><span class="kbd">→</span> move · <span class="kbd">⌫</span> clear</div>
     <div class="row" style="margin-top:14px;justify-content:center"><input class="in" id="qin" placeholder="Or type a score" style="max-width:180px;text-align:center" enterkeyhint="next"><button class="btn sm soft" data-action="qset" data-v="">Clear</button></div></div>
   <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" data-action="qnav" data-d="-1" ${q.idx?'':'disabled'}>◀ Back</button><button class="btn" data-action="qnext">Skip to ungraded</button><button class="btn primary" data-action="qnav" data-d="1">Next ▶</button></div></div>`;
 };
 after.quick=()=>{$('#qa')?.addEventListener('change',e=>{UI.quick.aid=e.target.value;UI.quick.idx=0;saveUI();render()});const i=$('#qin');i?.addEventListener('keydown',e=>{if(e.key==='Enter'&&i.value.trim())actions.qset({v:i.value.trim()},i)})};
+/* keyboard shortcuts for quick buttons: single characters use themselves; ✓ = Y, ✗ = N; words use their first letter */
+const KEY_ALIAS={'✓':['Y','C'],'✔':['Y','C'],'√':['Y'],'✗':['N','X'],'✘':['N','X'],'★':['*','S'],'⭐':['*','S'],'☆':['*'],'♥':['H'],'❤️':['H'],'💗':['H'],'+':['+','='],'½':['/']};
+const okKey=k=>/^[\x21-\x7e]$/.test(k);
+function quickKeys(){const used=new Set(),map={},custom=state.settings.quickKeys||{},vals=state.settings.quickValues;
+  vals.forEach(v=>{const k=custom[v];if(k&&okKey(k)&&!used.has(k)){used.add(k);map[k]=v}});           // her own picks first
+  const list=vals.map(v=>{if(custom[v]&&map[custom[v]]===v)return{v,k:custom[v],custom:true};
+    const t=String(v).trim(),ch=[...t];const c=[...(KEY_ALIAS[t]||[])];
+    if(ch.length===1)c.push(t.toUpperCase());
+    for(const x of t.toUpperCase())if(/[A-Z]/.test(x))c.push(x);                                       // any letter in a word (Absent → A, B, S…)
+    c.push(...'QWERTUIOPGJKLZVBM');                                                                     // last resort: a free letter
+    const k=c.find(x=>okKey(x)&&!used.has(x)&&!(/\d/.test(x)&&x!==t));if(k){used.add(k);map[k]=v}return{v,k:k||''}});
+  return{list,map}}
+function pickKeySheet(v){const cur=quickKeys().list.find(o=>o.v===v)?.k||'';
+  openSheet(`Keyboard key for “${v}”`,`<div class="muted" style="font-weight:600">Press one key on your keyboard (a letter, number or symbol like * or ?).</div>
+    <input class="in" id="kin" maxlength="1" value="${esc(cur)}" autocomplete="off" autocapitalize="characters" style="text-align:center;font-size:30px!important;font-weight:800;max-width:120px;justify-self:center">
+    <div id="kerr" class="small" style="color:#c4405a;font-weight:700;min-height:1.2em;text-align:center"></div>`,
+  {foot:`<button class="btn" id="kauto">Pick for me</button><button class="btn primary" id="kok">Save</button>`,onMount:sh=>{const i=$('#kin',sh);setTimeout(()=>{i.focus();i.select()},300);
+    i.oninput=()=>{i.value=i.value.slice(-1).toUpperCase()};
+    $('#kauto',sh).onclick=()=>{const q=state.settings.quickKeys||{};delete q[v];state.settings.quickKeys=q;save();closeSheet();render()};
+    $('#kok',sh).onclick=()=>{const k=i.value.toUpperCase();if(!okKey(k))return $('#kerr',sh).textContent='Use a letter, number or symbol from your keyboard.';
+      const other=quickKeys().list.find(o=>o.k===k&&o.v!==v);if(other)return $('#kerr',sh).textContent=`“${k}” is already used by ${other.v}.`;
+      if(/\d/.test(k)&&k!==String(v).trim())return $('#kerr',sh).textContent='Number keys are saved for typing scores.';
+      state.settings.quickKeys={...(state.settings.quickKeys||{}),[v]:k};save();closeSheet();render();toast(`${v} = ${k} ⌨️`)};
+    i.onkeydown=e=>{if(e.key==='Enter')$('#kok',sh).click()}}})}
+document.addEventListener('keydown',e=>{if(UI.view!=='quick'||e.metaKey||e.ctrlKey||e.altKey||sheetEl||$('.lock')||$('.cfm')||$('.wiz'))return;
+  const inInput=e.target.closest('input,select,textarea');if(inInput&&e.target.id!=='qin')return;
+  const q=UI.quick,b=q&&book(q.bookId),a=b?.assessments.find(x=>x.id===q.aid);if(!a)return;
+  if(e.target.id==='qin'){if(e.key==='Escape')e.target.blur();return}
+  if(e.key==='ArrowRight'){e.preventDefault();return actions.qnav({d:1})}
+  if(e.key==='ArrowLeft'){e.preventDefault();if(q.idx>0)actions.qnav({d:-1});return}
+  if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();return actions.qset({v:''})}
+  if(e.key.length!==1)return;const K=e.key.toUpperCase(),{map}=quickKeys();
+  if(map[K]!==undefined){e.preventDefault();return actions.qset({v:map[K]},$(`.qchips [data-v="${CSS.escape(map[K])}"]`))}
+  if(/\d/.test(e.key)){e.preventDefault();const pts=+a.points;
+    if(pts>0&&pts<=9)return actions.qset({v:e.key},$(`.qchips [data-v="${e.key}"]`));
+    const i=$('#qin');if(i){i.focus();i.value=e.key;i.setSelectionRange(9,9)}}});
 actions.qset=(d,el)=>{const q=UI.quick,b=book(q.bookId),a=b.assessments.find(x=>x.id===q.aid),st=sortedStudents();setGrade(a.id,st[q.idx].id,d.v);
   const cs=colStats(a);if(d.v&&cs.graded===cs.total){render();burst($('.qcard'),24);toast(`Everyone has a grade for “${a.title}” 🎉`);return}
   if(el&&el.classList)burst(el,5,['✨','💗']);
@@ -1212,7 +1258,9 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.p
   ${fold('set-tri','✎ Trimesters & pen colors',`<div class="muted small" style="margin-bottom:8px">Each trimester gets its own pen color — grades you type show up in that color, on screen and on paper.</div>
     ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓<span class="hide-m"> Current</span><span class="show-m"> Now</span>':'<span class="hide-m">Make current</span><span class="show-m">Use</span>'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}" aria-label="Delete">🗑</button>`:''}</div>`).join('')}
     <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button>`,{sum:`<span class="dot" style="background:${tri(state.activeTri).color}"></span> ${esc(tri(state.activeTri).name)}`})}
-  ${fold('set-quick','⚡ Quick grade buttons',`<div class="muted small" style="margin-bottom:6px">One-tap buttons in Quick grade (separate with commas). Numbers 0 → points are added automatically.</div><input class="in" id="qv" value="${esc(state.settings.quickValues.join(', '))}">`,{sum:esc(state.settings.quickValues.join(' '))})}
+  ${fold('set-quick','⚡ Quick grade buttons',`<div class="muted small" style="margin-bottom:10px">One-tap buttons in Quick grade. Number buttons 0 → points are added for you. Each button also gets a keyboard key (the little box — tap it to change it) that works in Quick grade and on a selected gradebook box.</div>
+    <div class="row wrap" id="qvChips" style="gap:8px">${quickKeys().list.map((o,i)=>`<span class="chip" style="cursor:default;gap:8px">${esc(o.v)}<button class="kbd kbtn" data-qk="${i}" title="Change keyboard key">${o.k?esc(o.k):'—'}</button><button class="qx" data-qx="${i}" aria-label="Remove ${esc(o.v)}">×</button></span>`).join('')||'<span class="muted small">No buttons yet</span>'}</div>
+    <div class="row" style="margin-top:12px"><input class="in" id="qvNew" placeholder="Add one: M, 4, ★, Absent…" maxlength="12" autocomplete="off"><button class="btn" id="qvAdd">＋ Add</button></div>`,{sum:esc(state.settings.quickValues.join(' '))||'none'})}
   ${Install.installed()?'':fold('set-install','📲 Install as an app',`<div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button>`,{open:true})}
   ${fold('set-sync','☁️ Sync across devices',Sync.panel(),{open:true,sum:Sync.user?'On':'Off'})}
   ${fold('set-priv','🔒 Privacy',`<div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
@@ -1224,7 +1272,10 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.p
   ${fold('set-reset','🧹 Start fresh',`<button class="btn danger" data-action="reset">Erase everything on this device</button>`)}`};
 after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());$$('.fold').forEach(f=>f.style.marginTop='');
   $$('[data-tc]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tc].color=el.value;save()});$$('[data-tn]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tn].name=el.value;save()});
-  $('#qv').oninput=e=>{state.settings.quickValues=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);save()};Sync.mount?.()};
+  const qvAdd=()=>{const i=$('#qvNew'),v=i.value.trim();if(!v)return;if(state.settings.quickValues.includes(v)){toast('Already there');return}state.settings.quickValues.push(v);save();render();setTimeout(()=>$('#qvNew')?.focus(),50)};
+  $('#qvAdd').onclick=qvAdd;$('#qvNew').onkeydown=e=>{if(e.key==='Enter')qvAdd()};
+  $('#qvChips').onclick=e=>{const kb=e.target.closest('[data-qk]');if(kb)return pickKeySheet(state.settings.quickValues[+kb.dataset.qk]);const b=e.target.closest('[data-qx]');if(!b)return;const v=state.settings.quickValues[+b.dataset.qx];confirmSheet(`Remove the “${v}” button?`,()=>{state.settings.quickValues.splice(+b.dataset.qx,1);save();render()},'Remove',{keep:true})};
+  Sync.mount?.()};
 actions.activeTri=d=>{state.activeTri=d.id;save();render();toast(`${tri(d.id).name} is current — new pen color ✎`)};
 actions.addTri=()=>{state.trimesters.push({id:'t'+uid(),name:`Period ${state.trimesters.length+1}`,color:'#e08a3c'});save();render()};
 actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');confirmSheet(`Delete “${t.name}”?`,()=>actions._rmTri(d))};
@@ -1524,7 +1575,7 @@ document.addEventListener('visibilitychange',()=>{if(!state.settings.lockHash)re
   if(m>0&&Date.now()-(window._hiddenAt||Date.now())>=m*60e3)lockScreen();lastActive=Date.now()});
 setInterval(()=>{const m=lockAfter();if(state.settings.lockHash&&m>0&&!document.hidden&&Date.now()-lastActive>=m*60e3)lockScreen()},10e3);
 document.addEventListener('change',e=>{if(e.target.id==='lockAfter'){state.settings.lockAfter=+e.target.value;lastActive=Date.now();save();render();toast('Got it 🔒')}});
-window.addEventListener('resize',()=>{if(UI.view==='book')after.book()});
+window.addEventListener('resize',()=>dispatchEvent(new Event('scroll')));
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Blossom Gradebook service worker — makes the app installable and work offline.
-const VERSION = 'blossom-v13';
+const VERSION = 'blossom-v15';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 const CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'www.gstatic.com'];
 
