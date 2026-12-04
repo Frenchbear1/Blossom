@@ -258,6 +258,14 @@ th.drop-a{box-shadow:inset 4px 0 0 var(--accent)!important}th.drop-b{box-shadow:
   width:fit-content;max-width:100%;background:var(--bg);border-radius:14px;box-shadow:0 0 12px 7px var(--bg);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .view>.top h1{margin-bottom:3px}
 .empty h3,.empty p{margin-left:auto;margin-right:auto}
+.lci{display:inline-block;line-height:1;vertical-align:-.13em;font-style:normal}
+.clean-icons .nav-btn .ico .lci{font-size:19px}
+.clean-icons .book .emo .lci{font-size:28px;color:color-mix(in srgb,var(--text) 80%,transparent)}
+.clean-icons .bub .lci,.clean-icons .ai-card .em .lci{font-size:20px;color:var(--accent)}
+.clean-icons .heart .lci{color:var(--accent)}
+.clean-icons .wic .lci,.clean-icons .cfm-ic .lci{color:var(--accent)}
+.clean-icons .empty .big .lci{color:var(--accent);font-size:44px}
+.clean-icons .brand .logo .lci{color:#fff}
 /* ---------- books ---------- */
 .books{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .book{position:relative;cursor:pointer;overflow:hidden;padding:0;isolation:isolate;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
@@ -582,6 +590,31 @@ const fmtBytes=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+'
 function avatar(s,cls=''){if(!s)return'';const ini=((s.first||'?')[0]+((s.last||'')[0]||'')).toUpperCase();
   const ph=Photos.thumbs[s.id];return ph?`<span class="avatar ${cls}" style="background-image:url('${ph}')"></span>`:`<span class="avatar ${cls}" style="background:${PASTELS[hashStr(s.id)%PASTELS.length]}">${esc(ini)}</span>`}
 
+/* ---------------- icon style: cute emoji ↔ clean line icons (Lucide, one consistent style) ---------------- */
+const ICON_MAP={'👩‍🏫':'graduation-cap','✨':'sparkles','🔐':'lock-keyhole','🧸':'users','🌸':'flower-2','📋':'clipboard-list','💗':'heart','🎉':'party-popper','🔒':'lock','📒':'notebook',
+  '🖨️':'printer','🖨':'printer','📝':'notebook-pen','☁️':'cloud','☁':'cloud','📷':'camera','💾':'save','🎀':'palette','🗑️':'trash-2','🗑':'trash-2','🔓':'lock-open','⭐':'star','📈':'chart-line','⚡':'zap',
+  '📱':'smartphone','📥':'download','✏️':'pencil','✏':'pencil','🎨':'palette','📲':'monitor-smartphone','📤':'upload','🔑':'key-round','📡':'radar','🍎':'apple','🔢':'hash','🔤':'a-large-small',
+  '📚':'library-big','🗺️':'map','🗺':'map','💬':'message-circle','⚙️':'settings','⚙':'settings','🎛️':'sliders-horizontal','🎛':'sliders-horizontal','↩️':'undo-2','🗃️':'archive','🗃':'archive','⌨️':'keyboard','⌨':'keyboard',
+  '🌱':'sprout','🧩':'puzzle','🎵':'music','🌈':'rainbow','🦋':'feather','🐝':'bug','🔬':'microscope','🏃':'person-standing','💕':'heart','🌷':'flower','🔁':'repeat','❤️':'heart','👪':'users-round',
+  '🎂':'cake','📊':'chart-column','🌟':'star','🤝':'handshake','🩹':'bandage','⚠️':'triangle-alert','⚠':'triangle-alert','🖼️':'image','🖼':'image','🕰️':'history','🕰':'history','📄':'file-text','📐':'ruler',
+  '↺':'rotate-ccw','💌':'mail','👀':'eye','👩':'user-round','🏫':'school','🧹':'eraser','👋':'hand','💻':'laptop','📨':'send','😕':'frown','⏱️':'timer','⏱':'timer','✎':'pen-line','✕':'x','➕':'plus','🎯':'target','🔍':'search','⬇️':'download','⬇':'download','⬆️':'upload','✅':'circle-check','❌':'circle-x','📌':'pin','🗓️':'calendar','📅':'calendar','🏷️':'tag','💡':'lightbulb','🔔':'bell','📖':'book-open','🧠':'brain','🙂':'smile','😊':'smile','👍':'thumbs-up','🎓':'graduation-cap','🪄':'wand-sparkles','📎':'paperclip','🧾':'receipt','🔄':'refresh-cw'};
+const ICON_RE=new RegExp('('+Object.keys(ICON_MAP).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')\uFE0F?','g');
+const ICON_SKIP='script,style,textarea,input,pre,[contenteditable],td.cell,.qval,.qchips,#qvChips,.kbd,.kk,.wkey,#rk,.no-ico';
+const Icons={obs:null,on:false,
+  css(){if(!$('#lucideCss')){const l=document.createElement('link');l.id='lucideCss';l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/lucide-static@0.460.0/font/lucide.css';document.head.append(l)}},
+  set(clean){this.on=clean;this.css();if(clean){
+      document.documentElement.classList.add('clean-icons');this.run(document.body);if(!this.obs){this.obs=new MutationObserver(ms=>{if(!this.on)return;for(const m of ms){if(m.type==='characterData')this.run(m.target.parentNode);else m.addedNodes.forEach(n=>this.run(n))}});this.obs.observe(document.body,{childList:true,subtree:true,characterData:true})}}
+    else document.documentElement.classList.remove('clean-icons')},
+  run(root){if(!root||!this.on)return;if(root.nodeType===3){this.text(root);return}if(root.nodeType!==1)return;if(root.closest?.(ICON_SKIP))return;
+    if(root.tagName==='OPTION'||root.tagName==='SELECT'){root.querySelectorAll?.('option').forEach(o=>this.opt(o));if(root.tagName==='OPTION')this.opt(root);return}
+    root.querySelectorAll('option').forEach(o=>this.opt(o));
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{ICON_RE.lastIndex=0;return ICON_RE.test(n.data)&&!n.parentElement?.closest(ICON_SKIP+',select')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+    const list=[];while(w.nextNode())list.push(w.currentNode);list.forEach(n=>this.text(n))},
+  opt(o){ICON_RE.lastIndex=0;if(ICON_RE.test(o.text)){ICON_RE.lastIndex=0;o.text=o.text.replace(ICON_RE,'').replace(/^\s+/,'').replace(/\s{2,}/g,' ')}},
+  text(n){if(!n.parentElement||n.parentElement.closest(ICON_SKIP+',select'))return;ICON_RE.lastIndex=0;if(!ICON_RE.test(n.data))return;ICON_RE.lastIndex=0;
+    const f=document.createDocumentFragment();let last=0;n.data.replace(ICON_RE,(m,k,i)=>{if(i>last)f.append(n.data.slice(last,i));const e=document.createElement('i');e.className='lci icon-'+ICON_MAP[k];e.setAttribute('aria-hidden','true');f.append(e);last=i+m.length});
+    if(last<n.data.length)f.append(n.data.slice(last));n.replaceWith(f)}};
+
 /* ---------------- theme apply ---------------- */
 function applyTheme(){
   const t=state.settings.theme,R=document.documentElement.style;
@@ -595,6 +628,7 @@ function applyTheme(){
   if(!t.animations)document.body.classList.add('no-anim');
   const cs={s:'36px',m:'44px',l:'54px'}[state.settings.cellSize]||'44px';R.setProperty('--cell',cs);
   $('meta[name=theme-color]').content=t.bg;
+  const clean=t.icons==='clean';if(clean!==Icons.on||clean)Icons.set(clean);
   // tint the hearts pattern to the accent
   if(t.pattern==='hearts'){const c=encodeURIComponent(t.accent);document.documentElement.style.backgroundImage=`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 36s-9-5.6-9-11.2A4.8 4.8 0 0 1 28 22a4.8 4.8 0 0 1 9 2.8C37 30.4 28 36 28 36z' fill='${c}' fill-opacity='.11'/%3E%3C/svg%3E")`}else document.documentElement.style.backgroundImage='';
 }
@@ -1232,10 +1266,12 @@ views.theme=()=>{const t=state.settings.theme;const all=[...Object.entries(PRESE
     <label class="f"><span>Background pattern</span><select class="in" name="pattern">${PATTERNS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
     <label class="f"><span>Roundness</span><input type="range" min="4" max="30" name="radius"></label>
     <label class="f"><span>Spacing</span><select class="in" name="density"><option value="dense">Snug</option><option value="comfy">Comfy</option><option value="airy">Roomy</option></select></label></div>
-    <label class="switch">Little animations (hearts, bounces, sparkles) <input type="checkbox" class="tg" name="animations"></label></div>
+    <label class="switch">Little animations (hearts, bounces, sparkles) <input type="checkbox" class="tg" name="animations"></label>
+    <div class="switch" style="cursor:default"><span>Icon style<div class="muted small">Cute emoji, or clean matching line icons</div></span><div class="seg no-ico" id="icoSeg"><button data-ic="emoji" class="${t.icons!=='clean'?'on':''}">🌸 Emoji</button><button data-ic="clean" class="${t.icons==='clean'?'on':''}"><i class="lci icon-flower-2"></i> Clean</button></div></div></div>
   ${fold('th-save','💾 Save & share',`<div class="row wrap"><input class="in" id="tname" placeholder="Name your theme" style="max-width:220px"><button class="btn primary" data-action="saveTheme">💾 Save as my theme</button><button class="btn" data-action="copyTheme">📋 Copy theme code</button><button class="btn" data-action="pasteTheme">📥 Paste theme code</button></div>
     ${state.settings.customThemes.length?`<div style="margin-top:10px">${state.settings.customThemes.map((c,i)=>`<div class="list-row"><b class="grow">${esc(c.name)}</b><button class="icon-btn" data-action="delTheme" data-i="${i}">🗑</button></div>`).join('')}</div>`:''}`)}`};
-after.theme=()=>bindForm($('#main'),state.settings.theme,()=>{state.settings.theme.preset='custom';applyTheme();save()});
+after.theme=()=>{bindForm($('#main'),state.settings.theme,()=>{state.settings.theme.preset='custom';applyTheme();save()});
+  $('#icoSeg').onclick=e=>{const k=e.target.closest('[data-ic]')?.dataset.ic;if(!k)return;state.settings.theme.icons=k;save();if(k==='clean'){applyTheme();render()}else{Icons.set(false);location.reload()}}};
 actions.usePreset=d=>{const p=d.k.startsWith('custom')?state.settings.customThemes[+d.k.slice(6)]:PRESETS[d.k];const t=state.settings.theme;Object.assign(t,JSON.parse(JSON.stringify(p)),{preset:d.k});delete t.name;applyTheme();save();render();burst($(`.preset[data-k="${d.k}"]`),10)};
 actions.saveTheme=()=>{const n=$('#tname').value.trim()||`My theme ${state.settings.customThemes.length+1}`;const t={...state.settings.theme,name:n};delete t.preset;state.settings.customThemes.push(t);state.settings.theme.preset='custom'+(state.settings.customThemes.length-1);save();render();toast('Theme saved 🎀')};
 actions.delTheme=d=>confirmSheet(`Delete your theme “${state.settings.customThemes[d.i]?.name}”?`,()=>{state.settings.customThemes.splice(d.i,1);save();render()});
