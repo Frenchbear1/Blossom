@@ -54,6 +54,7 @@ a{color:var(--accent)}
 .wrap{flex-wrap:wrap}
 .grow{flex:1}
 .hide{display:none!important}
+.phin{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1;font-size:16px;border-radius:50%}
 
 /* ---------- shell ---------- */
 .app{display:grid;grid-template-columns:240px 1fr;min-height:100dvh}
@@ -510,7 +511,7 @@ const KEY='blossom.gradebook.v1';
 const DEVICE=localStorage.getItem('blossom.device')||(()=>{const d=uid();localStorage.setItem('blossom.device',d);return d})();
 const DEFAULT_HROWS=()=>[{id:'title',label:'Assessment',show:true,builtin:true},{id:'date',label:'Date',show:true,builtin:true},{id:'points',label:'Points',show:true,builtin:true}];
 const defaultPrint=()=>({source:'blank',bookId:'',triId:'',paper:'letter',orient:'portrait',margin:24,cols:12,extraRows:3,blankRows:24,
-  showHeader:true,titleH:62,hTitle:78,hRow:22,rowH:0,nameW:165,fontSize:10,colorMode:'soft',numbers:true,photos:false,stripes:true,footer:true,
+  showHeader:true,titleH:62,hTitle:78,hRow:22,rowH:0,nameW:165,fontSize:10,colorMode:'theme',numbers:true,photos:false,stripes:true,footer:true,
   fillNames:true,fillHeader:true,fillGrades:false,inkGrades:true,radius:8,smartFit:true,smartCols:true,subjectLabel:'Subject',standardLabel:'Standard'});
 const defaultState=()=>({
   version:1,updatedAt:0,
@@ -522,7 +523,9 @@ const defaultState=()=>({
   print:defaultPrint(),printPresets:[]
 });
 let state=load();
-function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return defaultState();return deepMerge(defaultState(),JSON.parse(raw))}catch(e){console.warn(e);return defaultState()}}
+// print colors now follow the app theme by default (older saves used the fixed pink)
+function fixState(s){if(s.print&&!s.print.cm2){if(s.print.colorMode==='soft')s.print.colorMode='theme';s.print.cm2=1}return s}
+function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return defaultState();return fixState(deepMerge(defaultState(),JSON.parse(raw)))}catch(e){console.warn(e);return defaultState()}}
 let saveTimer=null;
 function save(quiet){state.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Storage is full — try smaller photos or export a backup')}if(!quiet)Sync.schedule()}
 function log(text,type='edit'){state.log.unshift({t:Date.now(),type,text});if(state.log.length>3000)state.log.length=3000}
@@ -1055,7 +1058,7 @@ function studentSheet(s){
   const notes=state.notes.filter(n=>n.sid===d.id).sort((a,b)=>b.t-a.t);
   const books=state.books.filter(b=>!b.archived);
   openSheet(isNew?'New student':fullName(s),`
-    <div class="row"><div id="ph" style="cursor:pointer;position:relative">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px">📷</span></div>
+    <div class="row"><label id="ph" style="cursor:pointer;position:relative;display:block;flex:none"><input type="file" accept="image/*" id="phin" class="phin" aria-label="Choose a photo">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px;pointer-events:none">📷</span></label>
       <div class="grow" style="display:grid;gap:8px"><input class="in" name="first" placeholder="First name"><input class="in" name="last" placeholder="Last name"></div></div>
     <div class="row" style="gap:6px;margin-top:-4px">${Photos.thumbs[d.id]?'<button class="btn sm ghost" id="rmph">Remove photo</button>':''}<span class="muted small" id="phnote">${Photos.thumbs[d.id]?'📱 Saved on this device only':'Tap the circle to add a photo'}</span></div>
     ${fold('stu-details','👪 Grown-up & details',`<div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
@@ -1068,7 +1071,13 @@ function studentSheet(s){
     <label class="switch">Moved away / inactive (keeps their grades, hides them) <input type="checkbox" class="tg" name="inactive"></label>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
   onMount:sh=>{bindForm(sh,d);
-    $('#ph',sh).onclick=()=>pickFile('image/*',async file=>{try{const th=await makeThumb(file);pend={blob:file};const av=$('#ph .avatar',sh);av.style.backgroundImage=`url('${th}')`;av.textContent='';$('#phnote',sh).textContent=`📷 ${file.name||'Photo'} · ${fmtBytes(file.size)} — tap Save`}catch(e){toast(e.message)}});
+    const phin=$('#phin',sh);phin.onclick=()=>{window._picking=Date.now()};
+    const gotPhoto=async()=>{window._picking=0;const file=phin.files&&phin.files[0];if(!file)return;const note=$('#phnote',sh);note.textContent='📷 Adding photo…';
+      try{const th=await makeThumb(file);const av=$('#ph .avatar',sh);av.style.backgroundImage=`url('${th}')`;av.style.backgroundSize='cover';av.textContent='';
+        if(isNew){pend={blob:file};note.textContent='📷 Photo added — it saves with the student'}
+        else{await Photos.put(d.id,file);pend=null;note.textContent='📱 Photo saved on this device only';if(!$('#rmph',sh))render()}}
+      catch(e){note.textContent='Tap the circle to add a photo';toast(e.message)}finally{phin.value=''}};
+    phin.addEventListener('change',gotPhoto);phin.addEventListener('cancel',()=>{window._picking=0});
     $('#rmph',sh)&&($('#rmph',sh).onclick=()=>confirmSheet('Remove this photo? (It’s gone once you tap Save.)',()=>{pend={remove:true};const av=$('#ph .avatar',sh);av.style.backgroundImage='none';av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase()},'Remove',{keep:true,icon:'🖼️'}));
     $('#ok',sh).onclick=async()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
       if(pend?.blob){const b=$('#ok',sh);b.disabled=true;b.textContent='Saving…';try{await Photos.put(d.id,pend.blob)}catch(e){toast(e.message);b.disabled=false;b.textContent='Save';return}}
@@ -1081,7 +1090,7 @@ function studentSheet(s){
     }}});
 }
 function pickFile(accept,cb){$$('input.picker').forEach(x=>x.remove());const i=document.createElement('input');i.type='file';i.accept=accept;i.className='picker';
-  i.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(i);window._picking=Date.now();
+  i.style.cssText='position:fixed;left:50%;top:50%;width:2px;height:2px;opacity:0';document.body.append(i);window._picking=Date.now();
   const done=()=>{window._picking=0;const f=i.files&&i.files[0];setTimeout(()=>i.remove(),0);if(f)cb(f)};i.addEventListener('change',done);i.addEventListener('cancel',()=>{window._picking=0;i.remove()});i.click()}
 function shrinkImage(file,size){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');const m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,size,size);res(c.toDataURL('image/jpeg',.8));URL.revokeObjectURL(img.src)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 
@@ -1204,7 +1213,7 @@ function drawCanvas(cv,page){
     else if(o.t==='line'){ctx.beginPath();ctx.moveTo(o.x1,o.y1);ctx.lineTo(o.x2,o.y2);ctx.strokeStyle=o.color;ctx.lineWidth=o.lw;ctx.stroke()}
     else if(o.t==='img'){const im=getImg(o.src);if(im.complete&&im.naturalWidth){ctx.save();ctx.beginPath();ctx.arc(o.x+o.w/2,o.y+o.h/2,o.w/2,0,7);ctx.clip();ctx.drawImage(im,o.x,o.y,o.w,o.h);ctx.restore()}else im.onload=()=>drawPreview()}
     else if(o.t==='text'){const F=sz=>`${o.bold?'bold ':''}${sz}px Helvetica, Arial, sans-serif`;ctx.fillStyle=o.color;
-      const ft=fitText(o,(t,sz)=>{ctx.font=F(sz);return ctx.measureText(t).width},state.print.smartFit!==false);const lines=ft.lines;ctx.font=F(ft.size);const lh=ft.size*1.15;
+      const ft=fitText(o,(t,sz)=>{ctx.font=F(sz);return ctx.measureText(t).width},true);const lines=ft.lines;ctx.font=F(ft.size);const lh=ft.size*1.15;
       const th=lines.length*lh;let y=o.valign==='top'?o.y+o.pad:o.y+(o.h-th)/2;ctx.textBaseline='top';ctx.textAlign=o.align;
       const x=o.align==='left'?o.x+o.pad:o.align==='right'?o.x+o.w-o.pad:o.x+o.w/2;lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh+ft.size*.08))}
   }
@@ -1219,7 +1228,7 @@ async function makePDF(){
       else if(o.t==='line'){doc.setDrawColor(o.color);doc.setLineWidth(o.lw);doc.line(o.x1,o.y1,o.x2,o.y2)}
       else if(o.t==='img'){try{doc.addImage(o.src,'JPEG',o.x,o.y,o.w,o.h)}catch{}}
       else if(o.t==='text'){doc.setFont('helvetica',o.bold?'bold':'normal');doc.setTextColor(o.color);
-        const ft=fitText(o,(t,sz)=>{doc.setFontSize(sz);return doc.getTextWidth(t)},p.smartFit!==false);const lines=ft.lines;doc.setFontSize(ft.size);const lh=ft.size*1.15;
+        const ft=fitText(o,(t,sz)=>{doc.setFontSize(sz);return doc.getTextWidth(t)},true);const lines=ft.lines;doc.setFontSize(ft.size);const lh=ft.size*1.15;
         const th=lines.length*lh;const y=o.valign==='top'?o.y+o.pad:o.y+(o.h-th)/2;const x=o.align==='left'?o.x+o.pad:o.align==='right'?o.x+o.w-o.pad:o.x+o.w/2;
         lines.forEach((l,k)=>doc.text(l,x,y+k*lh,{align:o.align,baseline:'top'}))}
     }});
@@ -1244,8 +1253,8 @@ views.print=()=>{
       ${num('cols','Grade columns per page',3,30)}${p.source==='book'&&p.fillNames?num('extraRows','Extra blank rows for new students',0,15):num('blankRows','Student rows',5,45)}
       ${num('nameW','Name column width',80,320,5)}${num('titleH','Subject/standard box height',36,140,2)}${num('hTitle','Assessment row height (the big one)',30,160,2)}${num('hRow','Date & points row height',14,48)}
       ${num('rowH','Student row height (0 = fill the page)',0,60)}${num('fontSize','Text size',7,16,.5)}</div></details>
-    <details class="grp" data-fold="p-look" ${UI.folds?.["p-look"]?"open":""}><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['soft','Soft pink'],['theme','Match my app theme'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
-      ${num('radius','Corner roundness',0,20)}${sw('smartFit','Smart text fit (shrinks long names to fit, never cuts words)')}${sw('smartCols','Smart column widths (longer assessment names get wider columns)')}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
+    <details class="grp" data-fold="p-look" ${UI.folds?.["p-look"]?"open":""}><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['theme','Match my app theme'],['soft','Soft pink'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
+      ${num('radius','Corner roundness',0,20)}${sw('smartCols','Smart column widths (longer assessment names get wider columns)')}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
       <div class="grid2"><label class="f"><span>“Subject” label</span><input class="in" name="subjectLabel"></label><label class="f"><span>“Standard” label</span><input class="in" name="standardLabel"></label></div>
       <div class="muted small">Row names (Assessment / Date / Points) and extra rows come from the gradebook's 🎛️ Customize.</div></div></details>
     <details class="grp" data-fold="p-saved" ${UI.folds?.["p-saved"]?"open":""}><summary>💾 Saved layouts</summary><div class="body"><div class="row"><input class="in" id="pname" placeholder="Name this layout"><button class="btn" data-action="psave">Save</button></div>
@@ -1448,7 +1457,7 @@ actions.backup=()=>{const plain=()=>download(new Blob([backupData()],{type:'appl
       $('#be',sh).onclick=async()=>{closeSheet();const enc=await E2E.encStr(Sync.key,backupData());download(new Blob([JSON.stringify({blossomEncrypted:1,crypt:Sync.crypt,enc})],{type:'application/json'}),`Blossom backup ${todayISO()} (encrypted).json`)}}})};
 actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{let o=JSON.parse(await f.files[0].text());
     if(o.blossomEncrypted){const r=await askSecret(o.crypt,{title:'Open encrypted backup',why:'This backup is encrypted. Enter the Blossom password (or recovery key) it was made with.'});if(!r)return;o=JSON.parse(await E2E.decStr(await E2E.importK(r.raw),o.enc))}
-    if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',async()=>{const n=await Photos.migrate(o);state=deepMerge(defaultState(),o);save();applyTheme();render();toast(`Restored 💾${n?` · ${n} photos`:''}`)},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
+    if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',async()=>{const n=await Photos.migrate(o);state=fixState(deepMerge(defaultState(),o));save();applyTheme();render();toast(`Restored 💾${n?` · ${n} photos`:''}`)},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
 actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;Photos.clear().catch(()=>{});save();applyTheme();go('books')},'Erase');
 
 /* ---------- Passcode lock ---------- */
@@ -1568,7 +1577,7 @@ const Sync={dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,
   strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{delete x.photo});return s},
   hasData(o){return!!(o.students?.length||o.books?.length)},
   applyCloud(d){const inc=JSON.parse(d.state);inc.students.forEach(s=>{delete s.photo});
-    this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')},
+    this.applying=true;state=fixState(deepMerge(defaultState(),inc));state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')},
   async askUnlock(){if(this._unlocking||!this.crypt)return;this._unlocking=true;try{
       const r=await askSecret(this.crypt);if(!r){this.setStatus('Locked — tap to unlock');return}
       await this.setKey(r.raw);toast('Unlocked 🔓');
