@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff6f9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blossom">
+<title>Blossom Gradebook</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/quicksand@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fredoka@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/baloo-2@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/patrick-hand@5/index.css">
+<style>
+:root{
+  --bg:#fff6f9;--surface:#ffffff;--surface2:#fdeef4;--text:#4a3640;--muted:#9a8290;
+  --accent:#ec7fa9;--accent2:#c9b6f2;--on-accent:#ffffff;--border:#f3dbe5;
+  --good:#d4f2e4;--mid:#fff1c9;--low:#ffdcdc;
+  --r:18px;--font:'Quicksand Variable',system-ui,sans-serif;
+  --pad:16px;--cell:44px;
+  --shadow:0 10px 30px -14px color-mix(in srgb,var(--accent) 55%,transparent);
+  --ease:cubic-bezier(.2,.9,.25,1.15);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+body.pat-dots{background-image:radial-gradient(color-mix(in srgb,var(--accent) 22%,transparent) 1.4px,transparent 1.6px);background-size:22px 22px}
+body.pat-hearts{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 36s-9-5.6-9-11.2A4.8 4.8 0 0 1 28 22a4.8 4.8 0 0 1 9 2.8C37 30.4 28 36 28 36z' fill='%23ec7fa9' fill-opacity='.10'/%3E%3C/svg%3E")}
+body.pat-gingham{background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent) 7%,transparent) 0 14px,transparent 14px 28px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--accent) 7%,transparent) 0 14px,transparent 14px 28px)}
+body.pat-stripes{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent2) 14%,transparent) 0 10px,transparent 10px 24px)}
+body.dense{--pad:11px;--cell:36px;font-size:14px}
+body.airy{--pad:20px;--cell:52px}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.01em}
+a{color:var(--accent)}
+.muted{color:var(--muted)}
+.small{font-size:.85em}
+.row{display:flex;align-items:center;gap:10px}
+.wrap{flex-wrap:wrap}
+.grow{flex:1}
+.hide{display:none!important}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100dvh}
+.side{position:sticky;top:0;height:100dvh;padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1.5px solid var(--border);background:color-mix(in srgb,var(--surface) 75%,transparent);backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;font-weight:700;font-size:20px}
+.brand .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:20px;box-shadow:var(--shadow)}
+.nav-btn{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;background:none;border-radius:14px;cursor:pointer;font-weight:600;text-align:left;color:var(--text);transition:background .2s,transform .2s var(--ease)}
+.nav-btn .ico{width:22px;text-align:center;font-size:17px}
+.nav-btn:hover{background:var(--surface2)}
+.nav-btn.on{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow)}
+.nav-btn:active{transform:scale(.96)}
+.side .sync-pill{margin-top:auto}
+main{min-width:0;padding:22px 26px 120px}
+.bottom{display:none}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  main{padding:14px 14px calc(96px + var(--safe-b))}
+  .bottom{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + var(--safe-b));z-index:40;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px);border:1.5px solid var(--border);border-radius:24px;padding:6px;box-shadow:0 12px 30px -12px rgba(0,0,0,.18)}
+  .bottom .nav-btn{flex:1;flex-direction:column;gap:2px;padding:7px 2px;font-size:11px;border-radius:18px;text-align:center}
+  .bottom .nav-btn .ico{font-size:19px;width:auto}
+}
+
+/* ---------- common ---------- */
+.view{animation:viewIn .38s var(--ease) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.top h1{font-size:26px}
+.top .sub{color:var(--muted);font-weight:600}
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);padding:var(--pad);box-shadow:0 2px 0 color-mix(in srgb,var(--border) 70%,transparent)}
+.card+.card{margin-top:14px}
+.card h3{font-size:17px;margin-bottom:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 16px;border-radius:calc(var(--r) * .7);border:1.5px solid var(--border);background:var(--surface);font-weight:700;cursor:pointer;transition:transform .18s var(--ease),background .2s,box-shadow .2s;white-space:nowrap;min-height:42px}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(.94)}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);box-shadow:var(--shadow)}
+.btn.primary:hover{filter:brightness(1.04)}
+.btn.soft{background:var(--surface2);border-color:transparent}
+.btn.ghost{background:none;border-color:transparent}
+.btn.danger{color:#c4405a;border-color:#f6c9d3}
+.btn.sm{padding:6px 11px;min-height:34px;font-size:.88em}
+.btn:disabled{opacity:.45;pointer-events:none}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface2);cursor:pointer;display:grid;place-items:center;font-size:16px;transition:transform .18s var(--ease)}
+.icon-btn:active{transform:scale(.88)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface);font-weight:700;font-size:.88em;cursor:pointer;transition:transform .18s var(--ease),background .2s}
+.chip.on{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.chip:active{transform:scale(.92)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 2px color-mix(in srgb,currentColor 0%,var(--surface))}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-weight:700;cursor:pointer;font-size:.88em}
+.seg button.on{background:var(--surface);box-shadow:0 2px 8px -3px rgba(0,0,0,.18)}
+label.f{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:.86em;color:var(--muted)}
+label.f>span{padding-left:2px}
+.in,select.in,textarea.in{width:100%;padding:10px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;outline:none;transition:border .2s,box-shadow .2s;font-size:16px}
+.in:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+textarea.in{min-height:90px;resize:vertical;font-weight:500}
+input[type=color]{width:44px;height:36px;border:1.5px solid var(--border);border-radius:10px;padding:2px;background:var(--surface);cursor:pointer}
+input[type=range]{accent-color:var(--accent);width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:560px){.grid2,.grid3{grid-template-columns:1fr}}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;font-weight:600;cursor:pointer}
+.switch+.switch{border-top:1px dashed var(--border)}
+.tg{appearance:none;width:46px;height:28px;border-radius:999px;background:var(--border);position:relative;cursor:pointer;transition:background .25s;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+.tg:checked{background:var(--accent)}
+.tg:checked::after{transform:translateX(18px)}
+.empty{text-align:center;padding:40px 20px}
+.empty .big{font-size:52px;animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-4deg)}}
+.avatar{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:14px;color:#6b4a5a;background-size:cover;background-position:center;border:2px solid var(--surface);box-shadow:0 0 0 1.5px var(--border)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.list-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px dashed var(--border)}
+.list-row:last-child{border-bottom:0}
+.kbd{font-size:.8em;padding:1px 6px;border-radius:6px;background:var(--surface2);font-weight:700}
+.pill{font-size:.78em;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+
+/* ---------- books ---------- */
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.book{position:relative;cursor:pointer;overflow:hidden;padding:0;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
+.book:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:var(--shadow)}
+.book:active{transform:scale(.97)}
+.book .band{height:70px;display:flex;align-items:flex-end;padding:0 16px;position:relative}
+.book .emo{font-size:34px;transform:translateY(16px);filter:drop-shadow(0 4px 6px rgba(0,0,0,.12));transition:transform .4s var(--ease)}
+.book:hover .emo{transform:translateY(12px) rotate(-10deg) scale(1.1)}
+.book .bd{padding:22px 16px 16px}
+.book h3{font-size:19px;margin-bottom:2px}
+.book .std{color:var(--muted);font-weight:600;font-size:.9em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.bar{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .8s var(--ease)}
+.book.new{display:grid;place-items:center;min-height:200px;border-style:dashed;color:var(--muted);font-weight:700;background:none}
+.book.new .plus{font-size:40px;transition:transform .4s var(--ease)}
+.book.new:hover .plus{transform:rotate(90deg)}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- grid ---------- */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.grid-scroll{overflow:auto;max-height:calc(100dvh - 230px);border-radius:var(--r);border:1.5px solid var(--border);background:var(--surface);-webkit-overflow-scrolling:touch}
+@media (max-width:820px){.grid-scroll{max-height:calc(100dvh - 270px - var(--safe-b))}}
+table.grid{border-collapse:separate;border-spacing:0}
+.grid th,.grid td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:0}
+.grid thead th{position:sticky;top:0;z-index:2;background:var(--surface2);font-weight:700;font-size:.86em}
+.grid thead tr:first-child th{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+.grid .sc{position:sticky;left:0;z-index:3;background:var(--surface);min-width:190px;max-width:240px}
+.grid thead .sc{z-index:4;text-align:right;padding:0 12px;color:var(--muted);font-size:.8em;text-transform:uppercase;letter-spacing:.05em}
+.grid thead th.col{min-width:calc(var(--cell) * 1.9);max-width:150px;cursor:pointer;padding:6px 8px;text-align:center;transition:background .2s}
+.grid thead th.col:hover{filter:brightness(.97)}
+.grid thead tr.r-title th.col{height:76px;vertical-align:middle;font-size:.9em;line-height:1.2}
+.grid thead tr.r-title th.col .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.grid th.addc{min-width:56px;cursor:pointer;color:var(--accent);font-size:22px}
+.grid tbody .sc{padding:6px 10px;cursor:pointer;text-align:left}
+.grid .nm{display:flex;align-items:center;gap:9px;font-weight:700}
+.grid .nm .avatar{width:32px;height:32px;font-size:12px}
+.grid .nm small{display:block;color:var(--muted);font-weight:700;font-size:.75em}
+.grid td.cell{height:var(--cell);min-width:calc(var(--cell) * 1.9);text-align:center;font-weight:800;font-size:1.05em;cursor:pointer;position:relative;transition:background .25s;outline:none}
+.grid td.cell:hover{background:var(--surface2)}
+.grid td.cell:focus{box-shadow:inset 0 0 0 2.5px var(--accent)}
+.grid td.cell.g{background:color-mix(in srgb,var(--good) 80%,transparent)}
+.grid td.cell.m{background:color-mix(in srgb,var(--mid) 85%,transparent)}
+.grid td.cell.l{background:color-mix(in srgb,var(--low) 85%,transparent)}
+.grid td.cell.x{color:var(--muted);font-style:italic}
+.grid td.cell.flash{animation:flash .5s var(--ease)}
+@keyframes flash{30%{transform:scale(1.08)}}
+.grid td.cell input{width:100%;height:100%;border:0;outline:none;text-align:center;font-weight:800;font-size:16px;background:var(--surface);box-shadow:inset 0 0 0 2.5px var(--accent);border-radius:4px}
+.grid td.avg,.grid th.avgh{min-width:70px;text-align:center;font-weight:800;background:var(--surface2);position:sticky;right:0;z-index:1}
+.grid th.avgh{z-index:3}
+.grid tfoot td,.grid tfoot th{background:var(--surface2);font-weight:800;text-align:center;height:38px;font-size:.88em;color:var(--muted)}
+.grid tfoot .sc{text-align:right;padding-right:12px;background:var(--surface2)}
+.grid tr:hover .sc{background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
+@media (max-width:820px){.toolbar{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 12px;padding:2px 14px;scrollbar-width:none}.toolbar::-webkit-scrollbar{display:none}.toolbar .grow{display:none}.grid .sc{min-width:118px;max-width:140px}.grid tbody .sc{padding:4px 6px}.grid .nm{gap:6px;font-size:.88em;line-height:1.15}.grid .nm .avatar{width:26px;height:26px;font-size:10px}.grid thead .sc{padding:0 8px;font-size:.7em}.grid td.avg,.grid th.avgh{position:static;min-width:56px}.grid thead th.col{min-width:64px}}
+
+/* ---------- quick grade ---------- */
+.quick{max-width:560px;margin:0 auto;text-align:center}
+.qcard{padding:28px 20px;animation:slideIn .4s var(--ease) both}
+.qcard.back{animation-name:slideInB}
+@keyframes slideIn{from{opacity:0;transform:translateX(40px) rotate(2deg)}to{opacity:1;transform:none}}
+@keyframes slideInB{from{opacity:0;transform:translateX(-40px) rotate(-2deg)}to{opacity:1;transform:none}}
+.qcard .avatar{width:120px;height:120px;font-size:40px;margin:0 auto 12px;border-width:4px}
+.qcard h2{font-size:30px}
+.qval{font-size:44px;font-weight:800;min-height:60px;margin:6px 0 14px}
+.qchips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.qchips .chip{font-size:20px;min-width:58px;justify-content:center;padding:12px 16px}
+
+/* ---------- print ---------- */
+.print-wrap{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+@media (max-width:1060px){.print-wrap{grid-template-columns:1fr}}
+.preview{position:sticky;top:16px;text-align:center}
+.preview canvas{width:100%;height:auto;border-radius:10px;background:#fff;box-shadow:0 18px 40px -20px rgba(60,20,40,.35);animation:pop .4s var(--ease) both}
+details.grp{border-top:1px dashed var(--border);padding:8px 0}
+details.grp:first-of-type{border-top:0}
+details.grp summary{cursor:pointer;font-weight:800;padding:6px 0;list-style:none;display:flex;justify-content:space-between}
+details.grp summary::after{content:"＋";color:var(--accent);transition:transform .3s var(--ease)}
+details.grp[open] summary::after{transform:rotate(45deg)}
+details.grp .body{display:grid;gap:10px;padding:6px 0 4px}
+
+/* ---------- theme ---------- */
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.preset{border-radius:16px;padding:10px;cursor:pointer;border:2px solid transparent;transition:transform .25s var(--ease),border .2s;position:relative}
+.preset:hover{transform:translateY(-3px)}
+.preset.on{border-color:var(--text)}
+.preset .sw{display:flex;gap:4px;margin-bottom:8px}
+.preset .sw i{flex:1;height:30px;border-radius:8px}
+.preset b{font-size:.9em}
+.colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 16px}
+.colors label{display:flex;align-items:center;gap:10px;font-weight:600}
+
+/* ---------- AI ---------- */
+.ai-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.ai-card{cursor:pointer;transition:transform .25s var(--ease)}
+.ai-card:hover{transform:translateY(-3px)}
+.ai-card .em{font-size:30px}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;display:grid;gap:8px;margin:12px 0}
+ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;font-weight:600}
+ol.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:800;font-size:.85em}
+pre.prompt{white-space:pre-wrap;background:var(--surface2);border-radius:14px;padding:14px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;max-height:260px;overflow:auto;margin:0;border:1.5px dashed var(--border)}
+
+/* ---------- sheet ---------- */
+.sheet-wrap{position:fixed;inset:0;z-index:100;display:grid;place-items:center}
+.sheet-backdrop{position:absolute;inset:0;background:rgba(60,30,45,.28);backdrop-filter:blur(3px);opacity:0;transition:opacity .3s}
+.sheet-wrap.open .sheet-backdrop{opacity:1}
+.sheet{position:relative;width:min(560px,94vw);max-height:88dvh;display:flex;flex-direction:column;background:var(--surface);border-radius:24px;box-shadow:0 30px 70px -20px rgba(60,20,40,.4);transform:scale(.92) translateY(20px);opacity:0;transition:transform .38s var(--ease),opacity .25s}
+.sheet.wide{width:min(820px,94vw)}
+.sheet-wrap.open .sheet{transform:none;opacity:1}
+.sheet-grab{display:none}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:18px 20px 8px}
+.sheet-head h3{flex:1;font-size:20px}
+.sheet-body{padding:8px 20px 22px;overflow:auto;display:grid;gap:14px;overscroll-behavior:contain}
+.sheet-foot{display:flex;gap:10px;justify-content:flex-end;padding:12px 20px calc(16px + var(--safe-b));border-top:1px dashed var(--border);flex-wrap:wrap}
+@media (max-width:820px){
+  .sheet-wrap{place-items:end center}
+  .sheet,.sheet.wide{width:100%;max-height:92dvh;border-radius:26px 26px 0 0;transform:translateY(100%);opacity:1;transition:transform .42s cubic-bezier(.2,.9,.25,1)}
+  .sheet-grab{display:flex;justify-content:center;padding:10px 0 0;touch-action:none;cursor:grab}
+  .sheet-grab span{width:42px;height:5px;border-radius:9px;background:var(--border)}
+  .sheet-head{touch-action:none;padding-top:8px}
+  .sheet.dragging{transition:none}
+  .sheet.dragging .sheet-body{overflow:hidden}
+}
+
+/* ---------- toast / fx ---------- */
+.toasts{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translateX(-50%);z-index:200;display:grid;gap:8px;pointer-events:none}
+@media (min-width:821px){.toasts{bottom:28px}}
+.toast{pointer-events:auto;background:var(--text);color:var(--bg);padding:11px 16px;border-radius:16px;font-weight:700;display:flex;gap:14px;align-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);animation:toastIn .4s var(--ease) both}
+.toast button{background:none;border:0;color:var(--accent);font-weight:800;cursor:pointer}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.9)}}
+.heart{position:fixed;pointer-events:none;z-index:300;font-size:18px;animation:fly 1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.4);opacity:0}}
+body.no-anim *,body.no-anim *::before,body.no-anim *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ---------- lock ---------- */
+.lock{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:var(--bg)}
+.lock .card{width:min(340px,90vw);text-align:center;padding:28px}
+.lock .dots{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.lock .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);transition:background .2s,transform .2s var(--ease)}
+.lock .dots i.on{background:var(--accent);transform:scale(1.15)}
+.lock .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lock .pad button{height:58px;border-radius:18px;border:1.5px solid var(--border);background:var(--surface);font-size:22px;font-weight:700;cursor:pointer}
+.lock .pad button:active{transform:scale(.92);background:var(--surface2)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main id="main"></main>
+</div>
+<nav class="bottom" id="bottom"></nav>
+<div class="toasts" id="toasts"></div>
+<input type="file" id="filePick" accept="image/*" class="hide">
+<input type="file" id="jsonPick" accept="application/json,.json" class="hide">
+
+<script>
+/* =====================================================================
+   Blossom Gradebook — a printable, customizable gradebook for teachers.
+   Everything is stored on this device. Turn on Google sync by pasting
+   your Firebase web config below (see README.md).
+   ===================================================================== */
+const FIREBASE_CONFIG = null; // e.g. { apiKey:"...", authDomain:"...", projectId:"...", appId:"..." }
+
+/* ---------------- helpers ---------------- */
+const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const todayISO=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fmtDate=d=>{if(!d)return'';const p=d.split('-');return p.length===3?`${+p[1]}/${+p[2]}`:d};
+const fmtLong=t=>new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const hashStr=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+const PASTELS=['#ffd6e7','#e3d7ff','#d4f2e4','#ffe7cc','#d6ecff','#fff3c4','#f9d9ff','#d9f5f2'];
+const BOOK_COLORS=['#ffc8dd','#cdb4db','#bde0fe','#a2d2ff','#caffbf','#fdffb6','#ffd6a5','#ffadad','#d0f4de','#e4c1f9'];
+const EMOJIS=['🍎','🔢','🔤','📚','✏️','🎨','🌱','🧩','🎵','⭐','🌈','🦋','🐝','🌸','🔬','🗺️','💬','🏃'];
+const hex2rgb=h=>{h=h.replace('#','');if(h.length===3)h=[...h].map(c=>c+c).join('');const n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255]};
+const rgb2hex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(clamp(v,0,255)).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const A=hex2rgb(a),B=hex2rgb(b);return rgb2hex(A[0]*(1-t)+B[0]*t,A[1]*(1-t)+B[1]*t,A[2]*(1-t)+B[2]*t)};
+const lum=h=>{const[r,g,b]=hex2rgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+const loadScript=src=>new Promise((res,rej)=>{if($(`script[src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Could not load '+src));document.head.append(s)});
+const deepMerge=(base,over)=>{if(Array.isArray(base)||typeof base!=='object'||base===null)return over===undefined?base:over;const o={...base};for(const k in over){o[k]=(k in base)?deepMerge(base[k],over[k]):over[k]}return o};
+const getPath=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
+const setPath=(o,p,v)=>{const ks=p.split('.');const last=ks.pop();const t=ks.reduce((a,k)=>a[k]??(a[k]={}),o);t[last]=v};
+
+/* ---------------- themes ---------------- */
+const PRESETS={
+  petal:{name:'Petal Pink',bg:'#fff6f9',surface:'#ffffff',surface2:'#fdeef4',text:'#4a3640',muted:'#9a8290',accent:'#ec7fa9',accent2:'#c9b6f2',border:'#f3dbe5',good:'#d4f2e4',mid:'#fff1c9',low:'#ffdcdc',pattern:'hearts'},
+  cotton:{name:'Cotton Candy',bg:'#fbf7ff',surface:'#ffffff',surface2:'#f1ecff',text:'#3f3a55',muted:'#8f88a8',accent:'#f58cc0',accent2:'#8cc8f5',border:'#e6def7',good:'#d2f3e6',mid:'#fff2c7',low:'#ffd9e3',pattern:'dots'},
+  lavender:{name:'Lavender Dream',bg:'#f8f5ff',surface:'#ffffff',surface2:'#efe9fd',text:'#3e3552',muted:'#8c82a3',accent:'#a88be6',accent2:'#f3a6c8',border:'#e4dcf6',good:'#d5f1e3',mid:'#fff0c8',low:'#fbd8de',pattern:'dots'},
+  peach:{name:'Peach Sorbet',bg:'#fff7f2',surface:'#ffffff',surface2:'#ffece2',text:'#4d382f',muted:'#a08578',accent:'#f59a7b',accent2:'#f7c58b',border:'#f6dccf',good:'#d6f1df',mid:'#fff1c6',low:'#ffd8d3',pattern:'gingham'},
+  mint:{name:'Mint Cream',bg:'#f4fbf8',surface:'#ffffff',surface2:'#e5f6ef',text:'#2f4540',muted:'#7b958e',accent:'#5fc3a4',accent2:'#f4a8c4',border:'#d4ece3',good:'#cfeedd',mid:'#fff0c4',low:'#ffd9dc',pattern:'dots'},
+  sky:{name:'Baby Blue',bg:'#f4f9ff',surface:'#ffffff',surface2:'#e6f1fd',text:'#2f3e52',muted:'#7d90a6',accent:'#6eaaf0',accent2:'#f5b0cf',border:'#d6e6f7',good:'#d1f1e3',mid:'#fff1c6',low:'#ffd8de',pattern:'stripes'},
+  lemon:{name:'Lemon Chiffon',bg:'#fffdf2',surface:'#ffffff',surface2:'#fff7d6',text:'#4a432c',muted:'#9f9470',accent:'#f0bf3c',accent2:'#f5a3bd',border:'#f3e8bd',good:'#d6f1df',mid:'#fff0bf',low:'#ffd9d6',pattern:'gingham'},
+  rosenight:{name:'Rose Night',bg:'#241a20',surface:'#2f232a',surface2:'#3a2b34',text:'#f8e8ef',muted:'#b598a6',accent:'#f08cb5',accent2:'#b99cf0',border:'#4a3842',good:'#2f5244',mid:'#5a4d2a',low:'#5e2f3a',pattern:'none'},
+};
+const FONTS=[['Quicksand Variable','Quicksand (round & soft)'],['Nunito Variable','Nunito (friendly)'],['Fredoka Variable','Fredoka (bubbly)'],['Baloo 2 Variable','Baloo (chunky)'],['Patrick Hand','Patrick Hand (handwritten)'],['system-ui','System default']];
+const PATTERNS=[['none','None'],['hearts','Hearts'],['dots','Polka dots'],['gingham','Gingham'],['stripes','Candy stripes']];
+
+/* ---------------- state ---------------- */
+const KEY='blossom.gradebook.v1';
+const DEVICE=localStorage.getItem('blossom.device')||(()=>{const d=uid();localStorage.setItem('blossom.device',d);return d})();
+const DEFAULT_HROWS=()=>[{id:'title',label:'Assessment',show:true,builtin:true},{id:'date',label:'Date',show:true,builtin:true},{id:'points',label:'Points',show:true,builtin:true}];
+const defaultPrint=()=>({source:'blank',bookId:'',triId:'',paper:'letter',orient:'portrait',margin:24,cols:12,extraRows:3,blankRows:24,
+  showHeader:true,titleH:62,hTitle:78,hRow:22,rowH:0,nameW:165,fontSize:10,colorMode:'soft',numbers:true,photos:false,stripes:true,footer:true,
+  fillNames:true,fillHeader:true,fillGrades:false,inkGrades:true,radius:8,subjectLabel:'Subject',standardLabel:'Standard'});
+const defaultState=()=>({
+  version:1,updatedAt:Date.now(),
+  profile:{teacher:'',school:'',grade:'Kindergarten',year:''},
+  trimesters:[{id:'t1',name:'Trimester 1',color:'#e0559a'},{id:'t2',name:'Trimester 2',color:'#7c5cc9'},{id:'t3',name:'Trimester 3',color:'#1e9c8c'}],
+  activeTri:'t1',students:[],books:[],grades:{},notes:[],log:[],
+  settings:{theme:{preset:'petal',...PRESETS.petal,font:'Quicksand Variable',radius:18,density:'comfy',animations:true},
+    customThemes:[],quickValues:['✓','✗','A'],colorCode:true,good:80,mid:60,nameFormat:'first-last',sortBy:'first',lockHash:'',cellSize:'m'},
+  print:defaultPrint(),printPresets:[]
+});
+let state=load();
+function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return defaultState();return deepMerge(defaultState(),JSON.parse(raw))}catch(e){console.warn(e);return defaultState()}}
+let saveTimer=null;
+function save(quiet){state.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Storage is full — try smaller photos or export a backup')}if(!quiet)Sync.schedule()}
+function log(text,type='edit'){state.log.unshift({t:Date.now(),type,text});if(state.log.length>3000)state.log.length=3000}
+
+const UI=Object.assign({view:'books',bookId:null,triFilter:'active',recTab:'students',recSid:null,quick:null,printPage:0},JSON.parse(localStorage.getItem(KEY+'.ui')||'{}'));
+function saveUI(){localStorage.setItem(KEY+'.ui',JSON.stringify(UI))}
+
+/* ---------------- model helpers ---------------- */
+const tri=id=>state.trimesters.find(t=>t.id===id)||state.trimesters[0];
+const book=id=>state.books.find(b=>b.id===id);
+const student=id=>state.students.find(s=>s.id===id);
+const fullName=s=>s?(state.settings.nameFormat==='last-first'&&s.last?`${s.last}, ${s.first}`:`${s.first} ${s.last||''}`.trim()):'';
+function sortedStudents(){const a=state.students.filter(s=>!s.inactive);const by=state.settings.sortBy;if(by==='custom')return a;return[...a].sort((x,y)=>(by==='last'?(x.last||x.first):x.first).localeCompare(by==='last'?(y.last||y.first):y.first))}
+const gk=(aid,sid)=>aid+'|'+sid;
+const getGrade=(aid,sid)=>state.grades[gk(aid,sid)]??'';
+function scoreOf(v,pts){
+  if(v==null)return null;const t=String(v).trim();if(!t)return null;
+  if(/^(✓|✔|√|check|y|yes|got it|m|meets)$/i.test(t))return 1;
+  if(/^(✗|✘|x|no|n|not yet)$/i.test(t))return 0;
+  if(/^(a|abs|absent|ex|excused|-|—|n\/a)$/i.test(t))return null;
+  let m=t.match(/^(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);if(m)return +m[2]?+m[1]/+m[2]:null;
+  m=t.match(/^(-?\d+(?:\.\d+)?)\s*%$/);if(m)return +m[1]/100;
+  if(/^-?\d+(\.\d+)?$/.test(t)&&+pts>0)return +t/+pts;
+  return null;
+}
+const isExcused=v=>/^(a|abs|absent|ex|excused|-|—|n\/a)$/i.test(String(v||'').trim());
+function band(f){if(f==null)return'';const s=state.settings;return f*100>=s.good?'g':f*100>=s.mid?'m':'l'}
+const pct=f=>f==null?'—':Math.round(f*100)+'%';
+function studentAvg(b,sid){const fs=b.assessments.map(a=>scoreOf(getGrade(a.id,sid),a.points)).filter(f=>f!=null);return fs.length?fs.reduce((x,y)=>x+y,0)/fs.length:null}
+function colStats(a){const st=sortedStudents();const fs=[];let graded=0;for(const s of st){const v=getGrade(a.id,s.id);if(v!=='')graded++;const f=scoreOf(v,a.points);if(f!=null)fs.push(f)}
+  return{graded,total:st.length,avg:fs.length?fs.reduce((x,y)=>x+y,0)/fs.length:null,min:fs.length?Math.min(...fs):null,max:fs.length?Math.max(...fs):null}}
+function bookProgress(b){const n=sortedStudents().length*b.assessments.length;if(!n)return 0;let g=0;for(const a of b.assessments)for(const s of sortedStudents())if(getGrade(a.id,s.id)!=='')g++;return g/n}
+function hrowVal(a,r){if(!a)return'';if(r.id==='title')return a.title||'';if(r.id==='date')return fmtDate(a.date);if(r.id==='points')return a.points??'';return a.extra?.[r.id]??''}
+
+const undoStack=[];
+function setGrade(aid,sid,v,{silent}={}){
+  const prev=getGrade(aid,sid);v=String(v??'').trim();if(prev===v)return false;
+  if(v==='')delete state.grades[gk(aid,sid)];else state.grades[gk(aid,sid)]=v;
+  if(!silent)undoStack.push({aid,sid,prev});if(undoStack.length>200)undoStack.shift();
+  const b=state.books.find(b=>b.assessments.some(a=>a.id===aid));const a=b?.assessments.find(a=>a.id===aid);
+  log(`${fullName(student(sid))} · ${b?.subject||''} “${a?.title||'Untitled'}”: ${prev||'∅'} → ${v||'∅'}`,'grade');
+  save();return true;
+}
+
+/* ---------------- avatar ---------------- */
+function avatar(s,cls=''){if(!s)return'';const ini=((s.first||'?')[0]+((s.last||'')[0]||'')).toUpperCase();
+  return s.photo?`<span class="avatar ${cls}" style="background-image:url('${s.photo}')"></span>`:`<span class="avatar ${cls}" style="background:${PASTELS[hashStr(s.id)%PASTELS.length]}">${esc(ini)}</span>`}
+
+/* ---------------- theme apply ---------------- */
+function applyTheme(){
+  const t=state.settings.theme,R=document.documentElement.style;
+  for(const k of['bg','surface','surface2','text','muted','accent','accent2','border','good','mid','low'])R.setProperty('--'+k,t[k]);
+  R.setProperty('--on-accent',lum(t.accent)>.55?mix(t.accent,'#000',.7):'#ffffff');
+  R.setProperty('--font',`'${t.font}',system-ui,sans-serif`);R.setProperty('--r',t.radius+'px');
+  document.body.className=document.body.className.replace(/\b(pat-\w+|dense|airy|no-anim)\b/g,'').trim();
+  if(t.pattern&&t.pattern!=='none')document.body.classList.add('pat-'+t.pattern);
+  if(t.density==='dense')document.body.classList.add('dense');if(t.density==='airy')document.body.classList.add('airy');
+  if(!t.animations)document.body.classList.add('no-anim');
+  const cs={s:'36px',m:'44px',l:'54px'}[state.settings.cellSize]||'44px';R.setProperty('--cell',cs);
+  $('meta[name=theme-color]').content=t.bg;
+  // tint the hearts pattern to the accent
+  if(t.pattern==='hearts'){const c=encodeURIComponent(t.accent);document.body.style.backgroundImage=`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cpath d='M28 36s-9-5.6-9-11.2A4.8 4.8 0 0 1 28 22a4.8 4.8 0 0 1 9 2.8C37 30.4 28 36 28 36z' fill='${c}' fill-opacity='.11'/%3E%3C/svg%3E")`}else document.body.style.backgroundImage='';
+}
+
+/* ---------------- fx ---------------- */
+function toast(msg,action){const el=document.createElement('div');el.className='toast';el.innerHTML=`<span>${esc(msg)}</span>`;
+  if(action){const b=document.createElement('button');b.textContent=action.label;b.onclick=()=>{action.fn();el.remove()};el.append(b)}
+  $('#toasts').append(el);setTimeout(()=>{el.style.transition='opacity .3s,transform .3s';el.style.opacity=0;el.style.transform='translateY(10px)';setTimeout(()=>el.remove(),300)},action?5000:2400)}
+function burst(el,n=14,chars=['💗','🌸','✨','💕','⭐']){if(!state.settings.theme.animations||!el)return;const r=el.getBoundingClientRect();
+  for(let i=0;i<n;i++){const h=document.createElement('span');h.className='heart';h.textContent=chars[i%chars.length];h.style.left=(r.left+r.width/2)+'px';h.style.top=(r.top+r.height/2)+'px';
+    const ang=Math.random()*Math.PI*2,d=50+Math.random()*90;h.style.setProperty('--dx',Math.cos(ang)*d+'px');h.style.setProperty('--dy',Math.sin(ang)*d-40+'px');h.style.setProperty('--rot',(Math.random()*120-60)+'deg');
+    h.style.animationDelay=Math.random()*.12+'s';document.body.append(h);setTimeout(()=>h.remove(),1300)}}
+async function copyText(t,el){try{await navigator.clipboard.writeText(t)}catch{const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();document.execCommand('copy');ta.remove()}toast('Copied! 📋');if(el)burst(el,6,['📋','✨'])}
+
+/* ---------------- sheet (modal / bottom sheet) ---------------- */
+let sheetEl=null;
+function openSheet(title,body,{foot='',wide=false,onMount,onClose}={}){
+  closeSheet(true);
+  const w=document.createElement('div');w.className='sheet-wrap';
+  w.innerHTML=`<div class="sheet-backdrop" data-close></div><div class="sheet ${wide?'wide':''}" role="dialog" aria-modal="true"><div class="sheet-grab"><span></span></div><div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="Close">✕</button></div><div class="sheet-body">${body}</div>${foot?`<div class="sheet-foot">${foot}</div>`:''}</div>`;
+  document.body.append(w);sheetEl=w;w._onClose=onClose;
+  w.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet()});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add('open')));
+  // swipe-down to dismiss (mobile). Sheet tracks finger 1:1; body is locked while dragging.
+  const sh=$('.sheet',w),bd=$('.sheet-backdrop',w);let y0=null,dy=0,t0=0,pid=null;
+  const down=e=>{if(innerWidth>820||e.target.closest('button,input,select,textarea'))return;y0=e.clientY;dy=0;t0=performance.now();pid=e.pointerId;sh.setPointerCapture(pid);sh.classList.add('dragging')};
+  const move=e=>{if(y0==null||e.pointerId!==pid)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`;bd.style.opacity=String(1-Math.min(dy/400,.8))};
+  const up=e=>{if(y0==null)return;const v=dy/Math.max(1,performance.now()-t0);sh.classList.remove('dragging');y0=null;
+    if(dy>120||v>.6){sh.style.transform=`translateY(100%)`;bd.style.opacity='0';setTimeout(()=>closeSheet(true),300)}else{sh.style.transform='';bd.style.opacity=''}};
+  for(const h of[$('.sheet-grab',w),$('.sheet-head',w)]){h.addEventListener('pointerdown',down)}
+  sh.addEventListener('pointermove',move);sh.addEventListener('pointerup',up);sh.addEventListener('pointercancel',up);
+  if(onMount)onMount($('.sheet',w));
+  return w;
+}
+function closeSheet(instant){if(!sheetEl)return;const w=sheetEl;sheetEl=null;w._onClose?.();if(instant){w.remove();return}w.classList.remove('open');const sh=$('.sheet',w);if(innerWidth<=820)sh.style.transform='translateY(100%)';setTimeout(()=>w.remove(),320)}
+function confirmSheet(msg,yes,label='Delete'){openSheet('Are you sure?',`<p style="margin:0;font-weight:600">${esc(msg)}</p>`,{foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="cfmYes">${esc(label)}</button>`,onMount:s=>{$('#cfmYes',s).onclick=()=>{closeSheet();yes()}}})}
+
+/* bind inputs [name="path"] to an object */
+function bindForm(root,obj,onChange){
+  $$('[name]',root).forEach(el=>{const p=el.name;const v=getPath(obj,p);
+    if(el.type==='checkbox')el.checked=!!v;else if(v!=null)el.value=v;
+    const ev=(el.type==='range'||el.tagName==='TEXTAREA'||el.type==='text'||el.type==='number'||el.type==='color'||el.type==='search')?'input':'change';
+    el.addEventListener(ev,()=>{let nv=el.type==='checkbox'?el.checked:(el.type==='number'||el.type==='range')?(el.value===''?'':+el.value):el.value;setPath(obj,p,nv);onChange?.(p,nv,el)})})
+}
+
+/* ---------------- navigation ---------------- */
+const NAV=[['books','📒','Gradebooks'],['students','🧸','Students'],['print','🖨️','Print'],['records','📈','Records'],['theme','🎀','Theme'],['ai','✨','AI Helper'],['settings','⚙️','Settings']];
+const MOBILE_NAV=[['books','📒','Books'],['students','🧸','Students'],['print','🖨️','Print'],['records','📈','Records'],['more','🌸','More']];
+function go(view,extra={}){Object.assign(UI,{view},extra);saveUI();render();window.scrollTo({top:0})}
+function renderShell(){
+  const cur=UI.view==='book'||UI.view==='quick'?'books':UI.view;
+  $('#side').innerHTML=`<div class="brand"><span class="logo">🌸</span>Blossom</div>`+NAV.map(([v,i,l])=>`<button class="nav-btn ${cur===v?'on':''}" data-go="${v}"><span class="ico">${i}</span>${l}</button>`).join('')+`<div class="sync-pill">${Sync.pill()}</div>`;
+  const moreOn=['theme','ai','settings'].includes(cur);
+  $('#bottom').innerHTML=MOBILE_NAV.map(([v,i,l])=>`<button class="nav-btn ${(cur===v||(v==='more'&&moreOn))?'on':''}" data-go="${v}"><span class="ico">${i}</span>${l}</button>`).join('');
+}
+function render(){
+  renderShell();const v=views[UI.view]?UI.view:'books';
+  $('#main').innerHTML=`<div class="view">${views[v]()}</div>`;after[v]?.();
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){const v=g.dataset.go;if(v==='more')return moreMenu();go(v);return}
+  const a=e.target.closest('[data-action]');if(a&&actions[a.dataset.action]){actions[a.dataset.action](a.dataset,a,e)}
+});
+function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>`)}
+
+/* ======================================================================
+   VIEWS
+   ====================================================================== */
+const views={},after={},actions={};
+
+/* ---------- Gradebooks ---------- */
+views.books=()=>{
+  const f=UI.triFilter,act=state.activeTri;
+  const list=state.books.filter(b=>!b.archived&&(f==='all'||b.triId===(f==='active'?act:f)));
+  const hr=new Date().getHours(),hi=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const name=state.profile.teacher?`, ${esc(state.profile.teacher)}`:'';
+  const chips=[['active','Current'],['all','All'],...state.trimesters.map(t=>[t.id,t.name])].map(([id,l])=>{const t=state.trimesters.find(x=>x.id===id);return`<button class="chip ${f===id?'on':''}" data-action="triFilter" data-id="${id}">${t?`<span class="dot" style="background:${t.color}"></span>`:''}${esc(l)}</button>`}).join('');
+  const onboard=!state.students.length?`<div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,var(--surface),var(--surface2))"><div class="row wrap"><div class="grow"><h3 style="margin:0">Welcome! Let's set up your class 🌷</h3><div class="muted">Add your students first, or peek around with a pretend class.</div></div><button class="btn primary" data-action="bulkAdd">🧸 Add my students</button><button class="btn" data-action="sample">Try a sample class</button></div></div>`:'';
+  return`<div class="top"><div class="grow"><h1>${hi}${name} 🌸</h1><div class="sub">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})} · <span style="color:${tri(act).color}">✎ ${esc(tri(act).name)} pen</span></div></div><button class="btn primary" data-action="newBook">＋ New gradebook</button></div>
+  ${onboard}<div class="row wrap" style="margin-bottom:16px">${chips}</div>
+  <div class="books">${list.map((b,i)=>{const t=tri(b.triId),p=bookProgress(b);return`<div class="card book" style="animation-delay:${i*45}ms" data-action="openBook" data-id="${b.id}">
+    <div class="band" style="background:linear-gradient(135deg,${b.color},${mix(b.color,'#ffffff',.45)})"><span class="emo">${b.icon||'📒'}</span></div>
+    <div class="bd"><h3>${esc(b.subject||'Untitled')}</h3><div class="std">${esc(b.standard||'No standard yet')}</div>
+    <div class="row" style="margin-top:10px;gap:8px"><span class="pill" style="color:${t.color}">✎ ${esc(t.name)}</span><span class="pill">${b.assessments.length} assessment${b.assessments.length===1?'':'s'}</span></div>
+    <div class="bar"><i style="width:${Math.round(p*100)}%"></i></div></div></div>`}).join('')}
+    <div class="card book new" data-action="newBook"><div><div class="plus">＋</div>New gradebook</div></div></div>`;
+};
+actions.triFilter=d=>{UI.triFilter=d.id;saveUI();render()};
+actions.openBook=d=>go('book',{bookId:d.id});
+actions.newBook=()=>bookSheet();
+function bookSheet(b){
+  const isNew=!b;const draft=b?{...b}:{subject:'',standard:'',icon:'🍎',color:BOOK_COLORS[state.books.length%BOOK_COLORS.length],triId:state.activeTri,copyFrom:''};
+  openSheet(isNew?'New gradebook':'Edit gradebook',`
+    <label class="f"><span>Subject</span><input class="in" name="subject" placeholder="Math, Reading, Phonics…"></label>
+    <label class="f"><span>Standard</span><textarea class="in" name="standard" rows="2" placeholder="K.CC.A.1 Count to 100 by ones and by tens"></textarea></label>
+    <label class="f"><span>Trimester (sets the pen color)</span><select class="in" name="triId">${state.trimesters.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">Icon</div><div class="row wrap" id="emo">${EMOJIS.map(e=>`<button class="chip ${draft.icon===e?'on':''}" data-e="${e}" style="font-size:18px">${e}</button>`).join('')}</div></div>
+    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">Cover color</div><div class="row wrap" id="cols">${BOOK_COLORS.map(c=>`<button class="chip ${draft.color===c?'on':''}" data-c="${c}" style="background:${c};width:38px;height:38px;padding:0;${draft.color===c?'outline:3px solid var(--text);outline-offset:2px':''}"></button>`).join('')}<input type="color" id="cc" value="${draft.color}"></div></div>
+    ${isNew&&state.books.length?`<label class="f"><span>Start from</span><select class="in" name="copyFrom"><option value="">Blank gradebook</option>${state.books.map(x=>`<option value="${x.id}">Copy columns from ${esc(x.subject)} (${esc(tri(x.triId).name)})</option>`).join('')}</select></label>`:''}
+    <button class="btn soft" data-action="aiOpen" data-id="book" data-close>✨ Let AI plan the assessments for a standard</button>`,
+  {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Create':'Save'}</button>`,
+  onMount:s=>{bindForm(s,draft);
+    $('#emo',s).onclick=e=>{const x=e.target.closest('[data-e]');if(!x)return;draft.icon=x.dataset.e;$$('#emo .chip',s).forEach(c=>c.classList.toggle('on',c===x))};
+    $('#cols',s).onclick=e=>{const x=e.target.closest('[data-c]');if(!x)return;draft.color=x.dataset.c;$$('#cols [data-c]',s).forEach(c=>c.style.outline=c===x?'3px solid var(--text)':'none')};
+    $('#cc',s).oninput=e=>{draft.color=e.target.value};
+    $('#ok',s).onclick=()=>{
+      if(!draft.subject.trim()){$('[name=subject]',s).focus();$('[name=subject]',s).classList.add('shake');return}
+      if(isNew){const nb={id:uid(),subject:draft.subject.trim(),standard:draft.standard.trim(),icon:draft.icon,color:draft.color,triId:draft.triId,headerRows:DEFAULT_HROWS(),assessments:[],showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now()};
+        const src=book(draft.copyFrom);if(src){nb.headerRows=JSON.parse(JSON.stringify(src.headerRows));nb.assessments=src.assessments.map(a=>({...a,id:uid(),date:'',extra:{...a.extra}}))}
+        state.books.push(nb);log(`Created gradebook ${nb.subject}`,'book');save();closeSheet();go('book',{bookId:nb.id})}
+      else{Object.assign(b,{subject:draft.subject.trim(),standard:draft.standard.trim(),icon:draft.icon,color:draft.color,triId:draft.triId});log(`Edited gradebook ${b.subject}`,'book');save();closeSheet();render()}};
+    $('#del',s)&&($('#del',s).onclick=()=>confirmSheet(`Delete “${b.subject}” and all its grades?`,()=>{b.assessments.forEach(a=>Object.keys(state.grades).forEach(k=>k.startsWith(a.id+'|')&&delete state.grades[k]));state.books=state.books.filter(x=>x!==b);log(`Deleted gradebook ${b.subject}`,'book');save();go('books')}));
+  }});
+}
+actions.sample=()=>{
+  const names=[['Ava','Martinez'],['Liam','Chen'],['Sophia','Johnson'],['Noah','Patel'],['Mia','Williams'],['Elijah','Brown'],['Harper','Garcia'],['Lucas','Davis'],['Amelia','Nguyen'],['Mateo','Lopez'],['Ella','Wilson'],['Leo','Anderson']];
+  names.forEach(([f,l])=>state.students.push({id:uid(),first:f,last:l,photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}}));
+  const b={id:uid(),subject:'Math',standard:'K.CC.A.1 Count to 100 by ones and by tens',icon:'🔢',color:'#ffc8dd',triId:state.activeTri,headerRows:DEFAULT_HROWS(),showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now(),
+    assessments:[{id:uid(),title:'Count to 20',date:todayISO(),points:20,extra:{}},{id:uid(),title:'Count by 10s',date:todayISO(),points:10,extra:{}},{id:uid(),title:'Number ID 0–10',date:'',points:11,extra:{}}]};
+  state.books.push(b);
+  state.students.forEach(s=>{setGrade(b.assessments[0].id,s.id,String(12+Math.floor(Math.random()*9)),{silent:true});setGrade(b.assessments[1].id,s.id,String(5+Math.floor(Math.random()*6)),{silent:true})});
+  state.books.push({id:uid(),subject:'Phonics',standard:'RF.K.3a Know letter-sound correspondences',icon:'🔤',color:'#cdb4db',triId:state.activeTri,headerRows:DEFAULT_HROWS(),showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now(),assessments:[{id:uid(),title:'Letter sounds A–M',date:'',points:13,extra:{}}]});
+  save();render();toast('Sample class added — delete it anytime in Settings');burst($('.book'),16);
+};
+
+/* ---------- One gradebook ---------- */
+views.book=()=>{
+  const b=book(UI.bookId);if(!b){UI.view='books';return views.books()}
+  const t=tri(b.triId),st=sortedStudents(),rows=b.headerRows.filter(r=>r.show!==false);
+  const ink=t.color;
+  if(!st.length)return bookTop(b)+`<div class="card empty"><div class="big">🧸</div><h3>No students yet</h3><p class="muted">Add your class and they'll show up down the side.</p><button class="btn primary" data-action="bulkAdd">Add students</button></div>`;
+  const head=rows.map((r,ri)=>`<tr class="r-${r.id}"><th class="sc">${esc(r.label)}</th>${b.assessments.map(a=>`<th class="col" data-action="editCol" data-id="${a.id}">${r.id==='title'?`<span class="t">${esc(a.title||'Untitled')}</span>`:esc(hrowVal(a,r))}</th>`).join('')}${ri===0?`<th class="addc" rowspan="${rows.length}" data-action="addCol" title="Add assessment">＋</th>${b.showAvg?`<th class="avgh" rowspan="${rows.length}">Avg</th>`:''}`:''}</tr>`).join('');
+  const body=st.map(s=>{const av=studentAvg(b,s.id);return`<tr data-sid="${s.id}"><th class="sc" data-action="student" data-id="${s.id}"><div class="nm">${b.showPhotos?avatar(s):''}<div>${esc(fullName(s))}</div></div></th>${b.assessments.map(a=>cellHTML(a,s.id,ink)).join('')}<td></td>${b.showAvg?`<td class="avg ${state.settings.colorCode?'':''}">${pct(av)}</td>`:''}</tr>`}).join('');
+  const foot=b.showClassAvg?`<tfoot><tr><th class="sc">Class average</th>${b.assessments.map(a=>`<td data-cavg="${a.id}">${pct(colStats(a).avg)}</td>`).join('')}<td></td>${b.showAvg?'<td></td>':''}</tr></tfoot>`:'';
+  return bookTop(b)+(b.assessments.length?'':`<div class="card" style="margin-bottom:12px"><div class="row wrap"><span style="font-size:28px">📝</span><div class="grow"><b>Add your first assessment</b><div class="muted small">Each assessment is a column. Tap a box to type a grade.</div></div><button class="btn primary" data-action="addCol">＋ Add assessment</button></div></div>`)+
+  `<div class="grid-scroll"><table class="grid" id="grid"><thead>${head}</thead><tbody>${body}</tbody>${foot}</table></div>
+  <div class="muted small" style="margin-top:8px">Tip: tap a box and type · <span class="kbd">Enter</span> moves down · <span class="kbd">Tab</span> moves right · ✓ ✗ A (absent) work too · tap a column header to edit it.</div>`;
+};
+function cellHTML(a,sid,ink){const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);const cls=state.settings.colorCode?band(f):'';return`<td class="cell ${cls} ${isExcused(v)?'x':''}" tabindex="0" data-aid="${a.id}" data-sid="${sid}" style="color:${ink}">${esc(v)}</td>`}
+function bookTop(b){const t=tri(b.triId);return`<div class="top"><button class="icon-btn" data-go="books" aria-label="Back">←</button>
+  <div class="grow" data-action="editBook" style="cursor:pointer;min-width:200px"><h1>${b.icon||''} ${esc(b.subject)}</h1><div class="sub">${esc(b.standard||'Tap to add a standard')} · <span style="color:${t.color}">✎ ${esc(t.name)}</span></div></div></div>
+  <div class="toolbar"><button class="btn primary" data-action="addCol">＋ Assessment</button><button class="btn" data-action="quick" ${b.assessments.length?'':'disabled'}>⚡ Quick grade</button><button class="btn" data-action="printBook">🖨️ Print</button><button class="btn" data-action="customize">🎛️ Customize</button><button class="btn" data-action="bookMore">⋯</button><span class="grow"></span><button class="btn ghost" data-action="undo" title="Undo">↶ Undo</button></div>`}
+after.book=()=>{
+  const g=$('#grid');if(!g)return;
+  let top=0;$$('thead tr',g).forEach(tr=>{$$('th',tr).forEach(th=>{if(!th.rowSpan||th.rowSpan===1||tr===g.tHead.rows[0])th.style.top=top+'px'});top+=tr.getBoundingClientRect().height});
+  g.addEventListener('click',e=>{const td=e.target.closest('td.cell');if(td)editCell(td)});
+  g.addEventListener('keydown',e=>{const td=e.target.closest('td.cell');if(!td||e.target.tagName==='INPUT')return;
+    const dir={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(dir){e.preventDefault();neighbor(td,dir)?.focus();return}
+    if(e.key==='Enter'){e.preventDefault();editCell(td);return}
+    if(e.key==='Backspace'||e.key==='Delete'){setGrade(td.dataset.aid,td.dataset.sid,'');paintCell(td);return}
+    if(e.key.length===1&&!e.metaKey&&!e.ctrlKey){editCell(td,e.key);e.preventDefault()}});
+};
+function neighbor(td,dir){const tr=td.parentElement,i=[...tr.children].indexOf(td);
+  if(dir==='left'||dir==='right'){const n=tr.children[i+(dir==='left'?-1:1)];return n?.classList.contains('cell')?n:null}
+  const r=dir==='up'?tr.previousElementSibling:tr.nextElementSibling;const n=r?.children[i];return n?.classList.contains('cell')?n:null}
+function editCell(td,initial){
+  if($('input',td))return;const{aid,sid}=td.dataset;const old=getGrade(aid,sid);
+  td.innerHTML=`<input value="${esc(initial??old)}" autocomplete="off" autocapitalize="off" enterkeyhint="next" aria-label="Grade">`;
+  const inp=$('input',td);inp.focus();if(initial==null)inp.select();else inp.setSelectionRange(99,99);
+  let done=false;
+  const commit=dir=>{if(done)return;done=true;const changed=setGrade(aid,sid,inp.value);paintCell(td,changed);if(dir){const n=neighbor(td,dir);n?editCell(n):td.focus()}};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit(e.shiftKey?'up':'down')}else if(e.key==='Tab'){e.preventDefault();commit(e.shiftKey?'left':'right')}else if(e.key==='Escape'){done=true;paintCell(td);td.focus()}});
+  inp.addEventListener('blur',()=>commit(null));
+}
+function paintCell(td,flash){
+  const{aid,sid}=td.dataset;const b=state.books.find(b=>b.assessments.some(a=>a.id===aid));if(!b)return;const a=b.assessments.find(x=>x.id===aid);
+  const v=getGrade(aid,sid),f=scoreOf(v,a.points);td.className=`cell ${state.settings.colorCode?band(f):''} ${isExcused(v)?'x':''}`;td.textContent=v;
+  if(flash){td.classList.add('flash');setTimeout(()=>td.classList.remove('flash'),500)}
+  const avg=$('td.avg',td.parentElement);if(avg)avg.textContent=pct(studentAvg(b,sid));
+  const ca=$(`[data-cavg="${aid}"]`);const cs=colStats(a);if(ca)ca.textContent=pct(cs.avg);
+  if(flash&&cs.graded===cs.total&&v!==''){const th=$(`th.col[data-id="${aid}"]`);burst(th||td,16);toast(`“${a.title}” is all graded! 🎉`)}
+}
+actions.editBook=()=>bookSheet(book(UI.bookId));
+actions.undo=()=>{const u=undoStack.pop();if(!u)return toast('Nothing to undo');setGrade(u.aid,u.sid,u.prev,{silent:true});render();toast('Undone ↶')};
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&document.activeElement?.tagName!=='INPUT'&&UI.view==='book'){e.preventDefault();actions.undo()}});
+actions.student=d=>studentSheet(student(d.id));
+actions.addCol=()=>colSheet(book(UI.bookId),null);
+actions.editCol=d=>{const b=book(UI.bookId);colSheet(b,b.assessments.find(a=>a.id===d.id))};
+function colSheet(b,a){
+  const isNew=!a;const draft=a?JSON.parse(JSON.stringify(a)):{id:uid(),title:'',date:todayISO(),points:'',extra:{}};
+  const custom=b.headerRows.filter(r=>!r.builtin);
+  openSheet(isNew?'New assessment':'Edit assessment',`
+    <label class="f"><span>What is the assessment?</span><input class="in" name="title" placeholder="Letter sounds A–M"></label>
+    <div class="grid2"><label class="f"><span>Date</span><input class="in" type="date" name="date"></label><label class="f"><span>Points possible</span><input class="in" type="number" inputmode="decimal" name="points" placeholder="10"></label></div>
+    ${custom.map(r=>`<label class="f"><span>${esc(r.label)}</span><input class="in" name="extra.${r.id}"></label>`).join('')}
+    ${!isNew?`<div class="card" style="background:var(--surface2);border:0"><b>Fill blanks</b><div class="muted small">Put the same grade in every empty box for this column (great for “A” on a sick day or full points).</div><div class="row" style="margin-top:8px"><input class="in" id="fillv" placeholder="e.g. ✓ or ${esc(a.points||10)}" style="max-width:160px"><button class="btn sm" id="fill">Fill</button></div></div>
+    <div class="row wrap"><button class="btn sm" id="ml">◀ Move left</button><button class="btn sm" id="mr">Move right ▶</button><button class="btn sm" id="qg">⚡ Quick grade this</button></div>`:''}`,
+  {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add column':'Save'}</button>`,
+  onMount:s=>{bindForm(s,draft);setTimeout(()=>isNew&&$('[name=title]',s).focus(),350);
+    $('#ok',s).onclick=()=>{draft.title=draft.title.trim()||'Untitled';if(isNew){b.assessments.push(draft);log(`Added “${draft.title}” to ${b.subject}`,'book')}else{Object.assign(a,draft);log(`Edited “${a.title}” in ${b.subject}`,'book')}save();closeSheet();render();
+      if(isNew)setTimeout(()=>{const th=$(`th.col[data-id="${draft.id}"]`);th?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});burst(th,8)},80)};
+    if(!isNew){
+      $('#del',s).onclick=()=>confirmSheet(`Delete “${a.title}” and its grades?`,()=>{b.assessments=b.assessments.filter(x=>x!==a);Object.keys(state.grades).forEach(k=>k.startsWith(a.id+'|')&&delete state.grades[k]);log(`Deleted “${a.title}” from ${b.subject}`,'book');save();render()});
+      const mv=d=>{const i=b.assessments.indexOf(a),j=i+d;if(j<0||j>=b.assessments.length)return;[b.assessments[i],b.assessments[j]]=[b.assessments[j],b.assessments[i]];save();render()};
+      $('#ml',s).onclick=()=>mv(-1);$('#mr',s).onclick=()=>mv(1);
+      $('#qg',s).onclick=()=>{closeSheet(true);go('quick',{quick:{bookId:b.id,aid:a.id,idx:0}})};
+      $('#fill',s).onclick=()=>{const v=$('#fillv',s).value.trim();if(!v)return;let n=0;sortedStudents().forEach(st=>{if(getGrade(a.id,st.id)===''){setGrade(a.id,st.id,v,{silent:true});n++}});toast(`Filled ${n} box${n===1?'':'es'}`);closeSheet();render()};
+    }}});
+}
+actions.customize=()=>{
+  const b=book(UI.bookId);
+  const rowsHTML=()=>b.headerRows.map((r,i)=>`<div class="list-row" data-i="${i}"><input class="in" value="${esc(r.label)}" data-lbl="${i}" style="max-width:220px"><span class="grow muted small">${r.builtin?'built-in':'custom row'}</span><input type="checkbox" class="tg" data-show="${i}" ${r.show!==false?'checked':''} title="Show"><button class="icon-btn" data-up="${i}">↑</button>${r.builtin?'':`<button class="icon-btn" data-rm="${i}">🗑</button>`}</div>`).join('');
+  openSheet('Customize this gradebook',`
+    <div class="card"><h3>Header rows</h3><div class="muted small" style="margin-bottom:6px">These stack above each column — rename them, hide them, or add your own (like “Standard”, “Type”, or “Notes”).</div><div id="hr">${rowsHTML()}</div>
+    <div class="row" style="margin-top:8px"><input class="in" id="newRow" placeholder="New row name"><button class="btn" id="addRow">＋ Add row</button></div></div>
+    <div class="card"><h3>Display</h3>
+      <label class="switch">Show student photos <input type="checkbox" class="tg" name="showPhotos"></label>
+      <label class="switch">Show average column <input type="checkbox" class="tg" name="showAvg"></label>
+      <label class="switch">Show class average row <input type="checkbox" class="tg" name="showClassAvg"></label></div>
+    <div class="card"><h3>Everywhere</h3>
+      <label class="switch">Color-code grades <input type="checkbox" class="tg" id="cc"></label>
+      <div class="grid2"><label class="f"><span>Green at or above %</span><input class="in" type="number" id="gd"></label><label class="f"><span>Yellow at or above %</span><input class="in" type="number" id="md"></label></div>
+      <label class="f" style="margin-top:10px"><span>Box size</span><div class="seg" id="cs">${[['s','Small'],['m','Medium'],['l','Large']].map(([k,l])=>`<button data-k="${k}" class="${state.settings.cellSize===k?'on':''}">${l}</button>`).join('')}</div></label></div>`,
+  {wide:true,onMount:s=>{
+    bindForm(s,b,()=>{save();render()});
+    const cc=$('#cc',s),gd=$('#gd',s),md=$('#md',s);cc.checked=state.settings.colorCode;gd.value=state.settings.good;md.value=state.settings.mid;
+    cc.onchange=()=>{state.settings.colorCode=cc.checked;save();render()};gd.oninput=()=>{state.settings.good=+gd.value||0;save();render()};md.oninput=()=>{state.settings.mid=+md.value||0;save();render()};
+    $('#cs',s).onclick=e=>{const k=e.target.dataset.k;if(!k)return;state.settings.cellSize=k;$$('#cs button',s).forEach(x=>x.classList.toggle('on',x.dataset.k===k));save();applyTheme();render()};
+    const hr=$('#hr',s);const re=()=>{hr.innerHTML=rowsHTML();save();render()};
+    hr.addEventListener('input',e=>{const i=e.target.dataset.lbl;if(i!=null){b.headerRows[i].label=e.target.value;save();render()}});
+    hr.addEventListener('change',e=>{const i=e.target.dataset.show;if(i!=null){b.headerRows[i].show=e.target.checked;save();render()}});
+    hr.addEventListener('click',e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;if(u!=null&&+u>0){const a=b.headerRows;[a[u-1],a[u]]=[a[u],a[u-1]];re()}if(r!=null){b.headerRows.splice(r,1);re()}});
+    $('#addRow',s).onclick=()=>{const v=$('#newRow',s).value.trim();if(!v)return;b.headerRows.push({id:'r'+uid(),label:v,show:true});$('#newRow',s).value='';re()};
+  }});
+};
+actions.bookMore=()=>{const b=book(UI.bookId);
+  openSheet('More options',`<div style="display:grid;gap:8px">
+    <button class="btn soft" id="dup" style="justify-content:flex-start">🔁 Copy columns to another trimester</button>
+    <button class="btn soft" id="csv" style="justify-content:flex-start">⬇️ Export this gradebook as CSV (opens in Excel / Sheets)</button>
+    <button class="btn soft" data-action="aiOpen" data-id="assess" data-close style="justify-content:flex-start">✨ Plan more assessments with AI</button>
+    <button class="btn soft" id="arc" style="justify-content:flex-start">🗃️ Archive (hide from the list)</button>
+    <button class="btn soft" id="edit" style="justify-content:flex-start">✏️ Edit name, standard, icon & color</button></div>`,
+  {onMount:s=>{
+    $('#edit',s).onclick=()=>bookSheet(b);
+    $('#arc',s).onclick=()=>{b.archived=true;save();closeSheet();go('books');toast('Archived — bring it back from Settings',{label:'Undo',fn:()=>{b.archived=false;save();render()}})};
+    $('#csv',s).onclick=()=>{exportBookCSV(b);closeSheet()};
+    $('#dup',s).onclick=()=>openSheet('Copy to trimester',`<div class="muted">Makes a fresh gradebook with the same columns and rows (no grades, blank dates).</div><div style="display:grid;gap:8px">${state.trimesters.map(t=>`<button class="btn soft" data-t="${t.id}"><span class="dot" style="background:${t.color}"></span> ${esc(t.name)}</button>`).join('')}</div>`,{onMount:s2=>{s2.onclick=e=>{const id=e.target.closest('[data-t]')?.dataset.t;if(!id)return;const nb={...JSON.parse(JSON.stringify(b)),id:uid(),triId:id,createdAt:Date.now()};nb.assessments=nb.assessments.map(a=>({...a,id:uid(),date:''}));state.books.push(nb);save();closeSheet();go('book',{bookId:nb.id});toast(`Copied to ${tri(id).name} ✨`)}}});
+  }})};
+function exportBookCSV(b){const st=sortedStudents();const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const lines=[[b.subject,...b.assessments.map(()=> '')].map(q).join(','),[b.standard].map(q).join(',')];
+  b.headerRows.filter(r=>r.show!==false).forEach(r=>lines.push([r.label,...b.assessments.map(a=>hrowVal(a,r)),r.id==='title'?'Average':''].map(q).join(',')));
+  st.forEach(s=>lines.push([fullName(s),...b.assessments.map(a=>getGrade(a.id,s.id)),pct(studentAvg(b,s.id))].map(q).join(',')));
+  download(new Blob(['﻿'+lines.join('\n')],{type:'text/csv'}),`${b.subject} ${tri(b.triId).name}.csv`)}
+function download(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+
+/* ---------- Quick grade ---------- */
+actions.quick=()=>{const b=book(UI.bookId);const first=b.assessments.find(a=>colStats(a).graded<colStats(a).total)||b.assessments[b.assessments.length-1];go('quick',{quick:{bookId:b.id,aid:first.id,idx:0,dir:1}})};
+views.quick=()=>{
+  const q=UI.quick,b=q&&book(q.bookId);if(!b){UI.view='books';return views.books()}
+  const a=b.assessments.find(x=>x.id===q.aid)||b.assessments[0];const st=sortedStudents();q.idx=clamp(q.idx,0,st.length-1);const s=st[q.idx];const ink=tri(b.triId).color;
+  if(!s)return`<div class="card empty"><div class="big">🧸</div><h3>No students yet</h3></div>`;
+  const v=getGrade(a.id,s.id),cs=colStats(a);const pts=+a.points;
+  const nums=pts>0&&pts<=12?Array.from({length:pts+1},(_,i)=>String(i)):[];
+  return`<div class="top"><button class="icon-btn" data-action="openBook" data-id="${b.id}" aria-label="Back">←</button><div class="grow"><h1>⚡ Quick grade</h1><div class="sub">${esc(b.subject)}</div></div></div>
+  <div class="quick"><select class="in" id="qa" style="margin-bottom:12px">${b.assessments.map(x=>`<option value="${x.id}" ${x.id===a.id?'selected':''}>${esc(x.title)}${x.points?` (${x.points} pts)`:''}</option>`).join('')}</select>
+  <div class="bar" style="margin:0 0 6px"><i style="width:${cs.total?cs.graded/cs.total*100:0}%"></i></div><div class="muted small" style="font-weight:700">${cs.graded} of ${cs.total} graded · student ${q.idx+1} of ${st.length}</div>
+  <div class="card qcard ${q.dir<0?'back':''}" style="margin-top:14px">${avatar(s)}<h2>${esc(fullName(s))}</h2>
+    <div class="qval" id="qv" style="color:${ink}">${esc(v)||'<span class="muted" style="font-size:22px">tap a score</span>'}</div>
+    <div class="qchips">${[...nums,...state.settings.quickValues].map(x=>`<button class="chip ${v===x?'on':''}" data-action="qset" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px;justify-content:center"><input class="in" id="qin" placeholder="Or type a score" style="max-width:180px;text-align:center" enterkeyhint="next"><button class="btn sm soft" data-action="qset" data-v="">Clear</button></div></div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn" data-action="qnav" data-d="-1" ${q.idx?'':'disabled'}>◀ Back</button><button class="btn" data-action="qnext">Next ungraded ⤳</button><button class="btn primary" data-action="qnav" data-d="1">Next ▶</button></div></div>`;
+};
+after.quick=()=>{$('#qa')?.addEventListener('change',e=>{UI.quick.aid=e.target.value;UI.quick.idx=0;saveUI();render()});const i=$('#qin');i?.addEventListener('keydown',e=>{if(e.key==='Enter'&&i.value.trim())actions.qset({v:i.value.trim()},i)})};
+actions.qset=(d,el)=>{const q=UI.quick,b=book(q.bookId),a=b.assessments.find(x=>x.id===q.aid),st=sortedStudents();setGrade(a.id,st[q.idx].id,d.v);
+  const cs=colStats(a);if(d.v&&cs.graded===cs.total){render();burst($('.qcard'),24);toast(`Everyone has a grade for “${a.title}” 🎉`);return}
+  if(el&&el.classList)burst(el,5,['✨','💗']);
+  if(d.v)setTimeout(()=>{if(q.idx<st.length-1){q.idx++;q.dir=1}saveUI();render()},state.settings.theme.animations?260:0);else render()};
+actions.qnav=d=>{const q=UI.quick;q.idx+=+d.d;q.dir=+d.d;saveUI();render()};
+actions.qnext=()=>{const q=UI.quick,st=sortedStudents();const b=book(q.bookId),a=b.assessments.find(x=>x.id===q.aid);for(let k=1;k<=st.length;k++){const i=(q.idx+k)%st.length;if(getGrade(a.id,st[i].id)===''){q.idx=i;q.dir=1;saveUI();return render()}}toast('Everyone is graded! 🎉')};
+
+/* ---------- Students ---------- */
+views.students=()=>{
+  const st=sortedStudents();const inactive=state.students.filter(s=>s.inactive);
+  return`<div class="top"><div class="grow"><h1>🧸 Students</h1><div class="sub">${st.length} in class</div></div><button class="btn" data-action="bulkAdd">📋 Paste a list</button><button class="btn primary" data-action="addStudent">＋ Add student</button></div>
+  <div class="row wrap" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span><div class="seg">${[['first','First name'],['last','Last name'],['custom','My order']].map(([k,l])=>`<button class="${state.settings.sortBy===k?'on':''}" data-action="sortBy" data-k="${k}">${l}</button>`).join('')}</div>
+  <span class="muted small" style="font-weight:700">Show</span><div class="seg">${[['first-last','First Last'],['last-first','Last, First']].map(([k,l])=>`<button class="${state.settings.nameFormat===k?'on':''}" data-action="nameFmt" data-k="${k}">${l}</button>`).join('')}</div></div>
+  ${st.length?`<div class="books" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
+    <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>{const av=studentAvg(b,s.id);return`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(av)}</span>`}).join('')}</div>
+    ${state.settings.sortBy==='custom'?`<div class="row" style="justify-content:center;margin-top:8px"><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1">◀</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1">▶</button></div>`:''}</div>`).join('')}</div>`
+  :`<div class="card empty"><div class="big">🧸</div><h3>Your class list is empty</h3><p class="muted">Paste your whole list at once, or add students one by one with a photo.</p><button class="btn primary" data-action="bulkAdd">📋 Paste a list</button></div>`}
+  ${inactive.length?`<div class="card" style="margin-top:16px"><h3>Moved away / inactive</h3>${inactive.map(s=>`<div class="list-row">${avatar(s)}<b class="grow">${esc(fullName(s))}</b><button class="btn sm" data-action="student" data-id="${s.id}">Open</button></div>`).join('')}</div>`:''}
+  <style>.big-av{width:84px;height:84px;font-size:28px;margin:0 auto;border-width:3px}</style>`;
+};
+actions.sortBy=d=>{state.settings.sortBy=d.k;save();render()};
+actions.nameFmt=d=>{state.settings.nameFormat=d.k;save();render()};
+actions.mvStu=(d,el,e)=>{e.stopPropagation();const a=state.students,i=a.findIndex(s=>s.id===d.id),j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()};
+actions.addStudent=()=>studentSheet(null);
+actions.bulkAdd=()=>openSheet('Paste your class list',`<div class="muted">One student per line. “First Last” or “Last, First” both work.</div><textarea class="in" id="bl" rows="10" placeholder="Ava Martinez&#10;Chen, Liam&#10;Sophia Johnson"></textarea><button class="btn soft" data-action="aiOpen" data-id="roster" data-close>✨ Messy list? Let AI clean it up</button>`,
+  {foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">Add students</button>`,onMount:s=>{$('#ok',s).onclick=()=>{const lines=$('#bl',s).value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+    lines.forEach(l=>{let f,la;if(l.includes(',')){[la,f]=l.split(',').map(x=>x.trim())}else{const p=l.split(/\s+/);f=p.shift();la=p.join(' ')}state.students.push({id:uid(),first:f||'',last:la||'',photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}})});
+    log(`Added ${lines.length} students`,'student');save();closeSheet();render();toast(`Added ${lines.length} students 🧸`)}}});
+function studentSheet(s){
+  const isNew=!s;const d=s?JSON.parse(JSON.stringify(s)):{id:uid(),first:'',last:'',photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}};
+  const notes=state.notes.filter(n=>n.sid===d.id).sort((a,b)=>b.t-a.t);
+  const books=state.books.filter(b=>!b.archived);
+  openSheet(isNew?'New student':fullName(s),`
+    <div class="row"><div id="ph" style="cursor:pointer;position:relative">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px">📷</span></div>
+      <div class="grow" style="display:grid;gap:8px"><input class="in" name="first" placeholder="First name"><input class="in" name="last" placeholder="Last name"></div></div>
+    ${d.photo?'<button class="btn sm ghost" id="rmph" style="justify-self:start">Remove photo</button>':''}
+    <div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
+    <label class="f"><span>Grown-up's name</span><input class="in" name="parent"></label><label class="f"><span>Grown-up's phone</span><input class="in" type="tel" name="phone"></label></div>
+    <label class="f"><span>Grown-up's email</span><input class="in" type="email" name="email"></label>
+    ${!isNew?`<div class="card" style="background:var(--surface2);border:0"><h3>Scores</h3>${books.length?books.map(b=>{const av=studentAvg(b,d.id);return`<div class="list-row"><span>${b.icon}</span><b class="grow">${esc(b.subject)} <span class="muted small" style="color:${tri(b.triId).color}">${esc(tri(b.triId).name)}</span></b><span class="pill">${pct(av)}</span></div>`}).join(''):'<div class="muted">No gradebooks yet.</div>'}</div>
+    <div class="card" style="background:var(--surface2);border:0"><h3>Notes & observations</h3><div class="row"><select class="in" id="ntag" style="max-width:150px">${['📝 Note','🌟 Win','📚 Academic','🤝 Social','💬 Grown-up contact','🩹 Health','⚠️ Behavior'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <textarea class="in" id="ntext" rows="2" placeholder="What happened today?" style="margin-top:8px"></textarea><button class="btn sm primary" id="nadd" style="margin-top:8px">Add note</button>
+      <div id="nlist" style="margin-top:8px">${notes.map(n=>`<div class="list-row" style="align-items:flex-start"><div class="grow"><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div><button class="icon-btn" data-rmn="${n.id}">🗑</button></div>`).join('')||'<div class="muted small">No notes yet.</div>'}</div></div>
+    <label class="switch">Moved away / inactive (keeps their grades, hides them) <input type="checkbox" class="tg" name="inactive"></label>`:''}`,
+  {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
+  onMount:sh=>{bindForm(sh,d);
+    $('#ph',sh).onclick=()=>pickPhoto(url=>{d.photo=url;$('#ph .avatar',sh).style.backgroundImage=`url('${url}')`;$('#ph .avatar',sh).textContent=''});
+    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>{d.photo='';$('#ph .avatar',sh).style.backgroundImage='none'});
+    $('#ok',sh).onclick=()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
+      if(isNew){state.students.push(d);log(`Added student ${fullName(d)}`,'student')}else{Object.assign(s,d);log(`Updated ${fullName(s)}`,'student')}save();closeSheet();render()};
+    if(!isNew){
+      $('#del',sh).onclick=()=>confirmSheet(`Delete ${fullName(s)} and all their grades and notes? (Tip: “Moved away” keeps their records.)`,()=>{state.students=state.students.filter(x=>x!==s);Object.keys(state.grades).forEach(k=>k.endsWith('|'+s.id)&&delete state.grades[k]);state.notes=state.notes.filter(n=>n.sid!==s.id);log(`Deleted student ${fullName(s)}`,'student');save();render()});
+      $('#nadd',sh).onclick=()=>{const t=$('#ntext',sh).value.trim();if(!t)return;state.notes.push({id:uid(),sid:s.id,t:Date.now(),tag:$('#ntag',sh).value,text:t});log(`Note for ${fullName(s)}: ${t.slice(0,60)}`,'note');save();studentSheet(s)};
+      $('#nlist',sh).onclick=e=>{const id=e.target.dataset.rmn;if(!id)return;state.notes=state.notes.filter(n=>n.id!==id);save();studentSheet(s)};
+    }}});
+}
+function pickPhoto(cb){const f=$('#filePick');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file)return;cb(await shrinkImage(file,240));};f.click()}
+function shrinkImage(file,size){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');const m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,size,size);res(c.toDataURL('image/jpeg',.8));URL.revokeObjectURL(img.src)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+
+/* ---------- Records ---------- */
+views.records=()=>{
+  const tab=UI.recTab;const tabs=[['students','🧸 By student'],['assess','📝 By assessment'],['history','🕰️ History']].map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-action="recTab" data-k="${k}">${l}</button>`).join('');
+  let body='';const books=state.books.filter(b=>!b.archived);
+  if(tab==='students'){const st=sortedStudents();const sid=UI.recSid&&student(UI.recSid)?UI.recSid:st[0]?.id;const s=student(sid);
+    body=!st.length?`<div class="card empty"><div class="big">📈</div><h3>No students yet</h3></div>`:`<div class="row wrap" style="margin-bottom:14px">${st.map(x=>`<button class="chip ${x.id===sid?'on':''}" data-action="recSid" data-id="${x.id}">${esc(x.first)}</button>`).join('')}</div>
+    <div class="card"><div class="row">${avatar(s)}<div class="grow"><h3 style="margin:0">${esc(fullName(s))}</h3><div class="muted small">${s.parent?`Grown-up: ${esc(s.parent)} `:''}${s.email?`· ${esc(s.email)}`:''}</div></div><button class="btn sm soft" data-action="aiOpen" data-id="parent">✨ Parent note</button></div></div>
+    ${state.trimesters.map(t=>{const bs=books.filter(b=>b.triId===t.id&&b.assessments.length);if(!bs.length)return'';return`<div class="card"><h3 style="color:${t.color}">✎ ${esc(t.name)}</h3>${bs.map(b=>`<div style="margin-bottom:10px"><div class="row"><b class="grow">${b.icon} ${esc(b.subject)}</b><span class="pill">${pct(studentAvg(b,sid))}</span></div>
+      <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'});color:var(--text)">${esc(a.title)}: <b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`/${a.points}`:''}</span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
+    <div class="card"><h3>Notes</h3>${state.notes.filter(n=>n.sid===sid).sort((a,b)=>b.t-a.t).map(n=>`<div class="list-row"><div><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div></div>`).join('')||'<div class="muted">No notes yet — add them from the student card.</div>'}</div>`}
+  if(tab==='assess'){body=books.map(b=>`<div class="card"><h3>${b.icon} ${esc(b.subject)} <span class="small" style="color:${tri(b.triId).color}">✎ ${esc(tri(b.triId).name)}</span></h3>${b.assessments.length?`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-weight:600"><tr class="muted small" style="text-align:left"><th>Assessment</th><th>Date</th><th>Pts</th><th>Graded</th><th>Avg</th><th>Low</th><th>High</th></tr>${b.assessments.map(a=>{const c=colStats(a);return`<tr style="border-top:1px dashed var(--border)"><td style="padding:8px 4px">${esc(a.title)}</td><td>${fmtDate(a.date)}</td><td>${a.points??''}</td><td>${c.graded}/${c.total}</td><td>${pct(c.avg)}</td><td>${pct(c.min)}</td><td>${pct(c.max)}</td></tr>`}).join('')}</table></div>`:'<div class="muted">No assessments yet.</div>'}</div>`).join('')||`<div class="card empty"><div class="big">📝</div><h3>No gradebooks yet</h3></div>`}
+  if(tab==='history'){const q=(UI.histQ||'').toLowerCase();const items=state.log.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(0,400);let last='';
+    body=`<div class="card"><div class="row" style="margin-bottom:8px"><input class="in" id="hq" type="search" placeholder="Search history (a name, a subject…)" value="${esc(UI.histQ||'')}"><button class="btn" data-action="exportLog">⬇️ CSV</button></div>
+    ${items.map(l=>{const day=new Date(l.t).toDateString();const h=day!==last?`<div style="font-weight:800;margin:12px 0 4px">${new Date(l.t).toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'})}</div>`:'';last=day;return h+`<div class="list-row small"><span class="muted" style="width:64px;flex:none">${new Date(l.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span><span>${({grade:'✏️',student:'🧸',book:'📒',note:'📝',sync:'☁️'})[l.type]||'•'} ${esc(l.text)}</span></div>`}).join('')||'<div class="muted">Every change you make shows up here.</div>'}</div>`}
+  return`<div class="top"><div class="grow"><h1>📈 Records</h1><div class="sub">Every grade, note and change — kept safe</div></div></div><div class="tabs">${tabs}</div>${body}`;
+};
+after.records=()=>{const h=$('#hq');h?.addEventListener('input',()=>{UI.histQ=h.value;const p=h.selectionStart;render();const n=$('#hq');n.focus();n.setSelectionRange(p,p)})};
+actions.recTab=d=>{UI.recTab=d.k;saveUI();render()};actions.recSid=d=>{UI.recSid=d.id;saveUI();render()};
+actions.exportLog=()=>download(new Blob(['﻿Time,Type,Change\n'+state.log.map(l=>[new Date(l.t).toLocaleString(),l.type,l.text].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')],{type:'text/csv'}),'Gradebook history.csv');
+
+/* ======================================================================
+   PRINT ENGINE — one layout, drawn to both the preview canvas and the PDF
+   ====================================================================== */
+function printColors(mode){
+  const t=state.settings.theme;
+  if(mode==='bw')return{head1:'#e9e9e9',head2:'#f4f4f4',stripe:'#f7f7f7',box:'#f5f5f5',line:'#a3a3a3',strong:'#555555',label:'#555555',text:'#222222',muted:'#8a8a8a'};
+  if(mode==='none')return{head1:null,head2:null,stripe:null,box:null,line:'#8a8a8a',strong:'#333333',label:'#444444',text:'#222222',muted:'#8a8a8a'};
+  if(mode==='theme'){const bg=lum(t.surface)<.3?'#ffffff':t.surface;const txt=lum(t.text)>.6?'#3a2a32':t.text;return{head1:mix(t.accent,bg,.68),head2:mix(t.accent2,bg,.78),stripe:mix(t.accent,bg,.94),box:mix(t.accent,bg,.88),line:mix(t.accent,'#8a8a8a',.45),strong:mix(t.accent,'#000000',.15),label:mix(txt,t.accent,.3),text:txt,muted:mix(txt,'#ffffff',.45)}}
+  return{head1:'#fbd6e5',head2:'#fdecf3',stripe:'#fff6f9',box:'#fdeef4',line:'#e5bccd',strong:'#d97ea4',label:'#9b5d78',text:'#3d2a33',muted:'#b48ea0'};
+}
+function printLayout(p){
+  const b=p.source==='book'?book(p.bookId):null;
+  const S={letter:[612,792],legal:[612,1008],a4:[595.28,841.89]}[p.paper]||[612,792];
+  const[W,H]=p.orient==='landscape'?[S[1],S[0]]:S;const m=+p.margin||0,C=printColors(p.colorMode);
+  const t=tri(b?b.triId:(p.triId||state.activeTri));
+  const hrows=(b?b.headerRows:DEFAULT_HROWS()).filter(r=>r.show!==false).map(r=>({...r,h:r.id==='title'?+p.hTitle:+p.hRow}));
+  const studs=b&&p.fillNames?sortedStudents():[];
+  const nRows=b&&p.fillNames?studs.length+(+p.extraRows||0):(+p.blankRows||1);
+  const as=b&&p.fillHeader?b.assessments:[];const cpp=Math.max(1,+p.cols||1);
+  const colPages=Math.max(1,Math.ceil(as.length/cpp));
+  const tableX=m,tableW=W-2*m;const nameW=clamp(+p.nameW,60,tableW*.6);const colW=(tableW-nameW)/cpp;
+  const headH=p.showHeader?+p.titleH:0,footH=p.footer?16:0;const tableY=m+headH+(headH?10:0);
+  const hrH=hrows.reduce((a,r)=>a+r.h,0);const avail=Math.max(20,H-m-footH-tableY-hrH);
+  const rowH=+p.rowH>0?+p.rowH:clamp(avail/nRows,16,46);const rpp=Math.max(1,Math.floor(avail/rowH+1e-6));
+  const rowPages=Math.max(1,Math.ceil(nRows/rpp));const total=colPages*rowPages;const fs=+p.fontSize||10;const R=+p.radius||0;
+  const pages=[];let pn=0;
+  for(let cp=0;cp<colPages;cp++)for(let rp=0;rp<rowPages;rp++){
+    pn++;const it=[];const rect=(x,y,w,h,o={})=>it.push({t:'rect',x,y,w,h,...o});const line=(x1,y1,x2,y2,color,lw=.6)=>it.push({t:'line',x1,y1,x2,y2,color,lw});
+    const text=(s,x,y,w,h,o={})=>{if(s!==''&&s!=null)it.push({t:'text',text:String(s),x,y,w,h,size:fs,color:C.text,align:'center',valign:'middle',pad:4,...o})};
+    // header block
+    if(headH){const infoW=Math.min(170,tableW*.24),gap=8;const subjW=(tableW-infoW-gap*2)*.36,stdW=tableW-infoW-subjW-gap*2;
+      const box=(x,w,label,val,size,wrap)=>{rect(x,m,w,headH,{r:R,fill:C.box,stroke:C.line,lw:.8});text(label.toUpperCase(),x,m+4,w,12,{size:7,bold:true,color:C.label,align:'left',valign:'top',pad:9});text(val,x,m+16,w,headH-18,{size,bold:true,align:'left',valign:'middle',pad:10,wrap})};
+      box(m,subjW,p.subjectLabel||'Subject',b&&p.fillHeader?b.subject:'',18,false);box(m+subjW+gap,stdW,p.standardLabel||'Standard',b&&p.fillHeader?b.standard:'',12,true);
+      const ix=m+subjW+stdW+gap*2;rect(ix,m,infoW,headH,{r:R,fill:C.box,stroke:C.line,lw:.8});
+      const info=[['Trimester',t.name],['Teacher',state.profile.teacher],['Class',[state.profile.grade,state.profile.year].filter(Boolean).join(' · ')]];
+      const lh=(headH-8)/3;info.forEach(([k,v],i)=>{text(k.toUpperCase(),ix,m+4+i*lh,62,lh,{size:6.5,bold:true,color:C.label,align:'left',pad:9});text(v||'',ix+58,m+4+i*lh,infoW-60,lh,{size:9,bold:true,align:'left',pad:2,color:k==='Trimester'&&p.inkGrades?t.color:C.text})});}
+    // table backgrounds
+    const rowsHere=Math.min(rpp,nRows-rp*rpp);const bodyY=tableY+hrH;const tableH=hrH+rowsHere*rowH;
+    rect(tableX,tableY,tableW,tableH,{r:R,fill:'#ffffff'});
+    let y=tableY;hrows.forEach((r,i)=>{const fill=i===0?C.head1:C.head2;if(fill){if(i===0&&R){rect(tableX,y,tableW,r.h,{r:R,fill});rect(tableX,y+R,tableW,r.h-R,{fill})}else rect(tableX,y,tableW,r.h,{fill})}y+=r.h});
+    if(p.stripes&&C.stripe)for(let k=0;k<rowsHere;k++)if((rp*rpp+k)%2===1){const yy=bodyY+k*rowH;const last=k===rowsHere-1;if(last&&R){rect(tableX,yy,tableW,rowH,{r:R,fill:C.stripe});rect(tableX,yy,tableW,rowH-R,{fill:C.stripe})}else rect(tableX,yy,tableW,rowH,{fill:C.stripe})}
+    // header rows content
+    y=tableY;hrows.forEach((r,i)=>{text(r.label,tableX,y,nameW,r.h,{bold:true,align:'right',pad:8,color:C.label,size:i===0?fs+1:fs-.5});
+      for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const x=tableX+nameW+c*colW;text(hrowVal(a,r),x,y,colW,r.h,{bold:r.id==='title',wrap:true,size:r.id==='title'?Math.min(fs+.5,colW/6):fs-.5,color:r.id==='title'?C.text:C.muted})}y+=r.h});
+    // body rows
+    for(let k=0;k<rowsHere;k++){const idx=rp*rpp+k;const yy=bodyY+k*rowH;const s=studs[idx];let nx=tableX;
+      if(p.numbers){text(idx+1,tableX,yy,22,rowH,{size:Math.min(fs-2,rowH*.45),color:C.muted,align:'center',pad:1});nx+=20}
+      if(s&&p.photos&&s.photo&&rowH>=16){const ph=Math.min(rowH-5,26);it.push({t:'img',src:s.photo,x:nx+2,y:yy+(rowH-ph)/2,w:ph,h:ph});nx+=ph+6}
+      if(s)text(fullName(s),nx,yy,tableX+nameW-nx,rowH,{align:'left',bold:true,pad:4,size:Math.min(fs+1,rowH*.55)});
+      if(s&&p.fillGrades)for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const v=getGrade(a.id,s.id);text(v,tableX+nameW+c*colW,yy,colW,rowH,{bold:true,size:Math.min(fs+2,rowH*.6),color:p.inkGrades?t.color:C.text})}}
+    // grid lines
+    let gy=tableY;hrows.forEach((r,i)=>{gy+=r.h;if(i<hrows.length-1)line(tableX,gy,tableX+tableW,gy,C.line,.5)});
+    line(tableX,bodyY,tableX+tableW,bodyY,C.strong,1.4);
+    for(let k=1;k<rowsHere;k++)line(tableX,bodyY+k*rowH,tableX+tableW,bodyY+k*rowH,C.line,.45);
+    if(p.numbers)line(tableX+20,bodyY,tableX+20,tableY+tableH,C.line,.35);
+    line(tableX+nameW,tableY,tableX+nameW,tableY+tableH,C.strong,1.2);
+    for(let c=1;c<cpp;c++){const x=tableX+nameW+c*colW;line(x,tableY,x,tableY+tableH,C.line,.5)}
+    rect(tableX,tableY,tableW,tableH,{r:R,stroke:C.strong,lw:1.2});
+    if(p.footer){const fy=H-m-12;text([state.profile.teacher,state.profile.school].filter(Boolean).join(' · ')||'Blossom Gradebook',tableX,fy,tableW/2,12,{size:7,color:C.muted,align:'left',pad:0});text(total>1?`Page ${pn} of ${total}`:'',tableX+tableW/2,fy,tableW/2,12,{size:7,color:C.muted,align:'right',pad:0})}
+    pages.push({W,H,items:it});
+  }
+  return pages;
+}
+function wrapLines(measure,text,maxW){const out=[];for(const para of String(text).split('\n')){let cur='';for(const w of para.split(/\s+/)){const t=cur?cur+' '+w:w;if(measure(t)<=maxW||!cur)cur=t;else{out.push(cur);cur=w}}out.push(cur)}return out}
+const imgCache={};function getImg(src){if(!imgCache[src]){const i=new Image();i.src=src;imgCache[src]=i}return imgCache[src]}
+function drawCanvas(cv,page){
+  const ctx=cv.getContext('2d');const sc=cv.width/page.W;ctx.setTransform(sc,0,0,sc,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,page.W,page.H);
+  for(const o of page.items){
+    if(o.t==='rect'){ctx.beginPath();o.r?ctx.roundRect(o.x,o.y,o.w,o.h,o.r):ctx.rect(o.x,o.y,o.w,o.h);if(o.fill){ctx.fillStyle=o.fill;ctx.fill()}if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=o.lw||1;ctx.stroke()}}
+    else if(o.t==='line'){ctx.beginPath();ctx.moveTo(o.x1,o.y1);ctx.lineTo(o.x2,o.y2);ctx.strokeStyle=o.color;ctx.lineWidth=o.lw;ctx.stroke()}
+    else if(o.t==='img'){const im=getImg(o.src);if(im.complete&&im.naturalWidth){ctx.save();ctx.beginPath();ctx.arc(o.x+o.w/2,o.y+o.h/2,o.w/2,0,7);ctx.clip();ctx.drawImage(im,o.x,o.y,o.w,o.h);ctx.restore()}else im.onload=()=>drawPreview()}
+    else if(o.t==='text'){ctx.font=`${o.bold?'bold ':''}${o.size}px Helvetica, Arial, sans-serif`;ctx.fillStyle=o.color;const mw=o.w-o.pad*2;
+      let lines=o.wrap?wrapLines(t=>ctx.measureText(t).width,o.text,mw):[o.text];const lh=o.size*1.15;const maxL=Math.max(1,Math.floor((o.h-2)/lh));if(lines.length>maxL){lines=lines.slice(0,maxL);lines[maxL-1]+='…'}
+      if(!o.wrap)while(lines[0].length>1&&ctx.measureText(lines[0]).width>mw)lines[0]=lines[0].slice(0,-2)+'…';
+      const th=lines.length*lh;let y=o.valign==='top'?o.y+o.pad:o.y+(o.h-th)/2;ctx.textBaseline='top';ctx.textAlign=o.align;
+      const x=o.align==='left'?o.x+o.pad:o.align==='right'?o.x+o.w-o.pad:o.x+o.w/2;lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh+o.size*.08))}
+  }
+}
+async function makePDF(){
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const p=state.print;const pages=printLayout(p);const{jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'pt',format:[pages[0].W,pages[0].H].sort((a,b)=>a-b),orientation:p.orient});
+  pages.forEach((pg,i)=>{if(i)doc.addPage([pg.W,pg.H].sort((a,b)=>a-b),p.orient);
+    for(const o of pg.items){
+      if(o.t==='rect'){const st=o.fill&&o.stroke?'FD':o.fill?'F':'S';if(o.fill)doc.setFillColor(o.fill);if(o.stroke){doc.setDrawColor(o.stroke);doc.setLineWidth(o.lw||1)}o.r?doc.roundedRect(o.x,o.y,o.w,o.h,o.r,o.r,st):doc.rect(o.x,o.y,o.w,o.h,st)}
+      else if(o.t==='line'){doc.setDrawColor(o.color);doc.setLineWidth(o.lw);doc.line(o.x1,o.y1,o.x2,o.y2)}
+      else if(o.t==='img'){try{doc.addImage(o.src,'JPEG',o.x,o.y,o.w,o.h)}catch{}}
+      else if(o.t==='text'){doc.setFont('helvetica',o.bold?'bold':'normal');doc.setFontSize(o.size);doc.setTextColor(o.color);const mw=o.w-o.pad*2;
+        let lines=o.wrap?doc.splitTextToSize(o.text,mw):[o.text];const lh=o.size*1.15;const maxL=Math.max(1,Math.floor((o.h-2)/lh));if(lines.length>maxL){lines=lines.slice(0,maxL);lines[maxL-1]+='…'}
+        if(!o.wrap)while(lines[0].length>1&&doc.getTextWidth(lines[0])>mw)lines[0]=lines[0].slice(0,-2)+'…';
+        const th=lines.length*lh;const y=o.valign==='top'?o.y+o.pad:o.y+(o.h-th)/2;const x=o.align==='left'?o.x+o.pad:o.align==='right'?o.x+o.w-o.pad:o.x+o.w/2;
+        lines.forEach((l,k)=>doc.text(l,x,y+k*lh,{align:o.align,baseline:'top'}))}
+    }});
+  return doc;
+}
+function pdfName(){const p=state.print,b=p.source==='book'?book(p.bookId):null;return(b?`${b.subject} ${tri(b.triId).name}`:'Blank gradebook')+'.pdf'}
+
+views.print=()=>{
+  const p=state.print;if(p.source==='book'&&!book(p.bookId))p.source='blank';
+  const bs=state.books.filter(b=>!b.archived);
+  const sel=(name,opts)=>`<select class="in" name="${name}">${opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+  const num=(name,label,min,max,step=1)=>`<label class="f"><span>${label} <b id="v-${name.replace('.','-')}" style="color:var(--text)"></b></span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}"></label>`;
+  const sw=(name,label)=>`<label class="switch">${label}<input type="checkbox" class="tg" name="${name}"></label>`;
+  return`<div class="top"><div class="grow"><h1>🖨️ Print a gradebook page</h1><div class="sub">Big name column · big subject & standard · tall assessment row · date · points · lots of boxes</div></div></div>
+  <div class="print-wrap"><div class="card" id="pform">
+    <div class="seg" style="width:100%;margin-bottom:12px"><button style="flex:1" class="${p.source==='blank'?'on':''}" data-action="psrc" data-k="blank">Blank to write in</button><button style="flex:1" class="${p.source==='book'?'on':''}" data-action="psrc" data-k="book" ${bs.length?'':'disabled'}>From a gradebook</button></div>
+    ${p.source==='book'?`<label class="f"><span>Gradebook</span>${sel('bookId',bs.map(b=>[b.id,`${b.icon} ${esc(b.subject)} · ${esc(tri(b.triId).name)}`]))}</label>
+      ${sw('fillNames','Print student names')}${sw('fillHeader','Print subject, standard & assessments')}${sw('fillGrades','Print the grades I already entered')}`:
+      `<label class="f"><span>Trimester (header & pen color)</span>${sel('triId',state.trimesters.map(t=>[t.id,esc(t.name)]))}</label>`}
+    <details class="grp" open><summary>📄 Paper</summary><div class="body"><div class="grid2"><label class="f"><span>Size</span>${sel('paper',[['letter','Letter 8.5×11'],['legal','Legal 8.5×14'],['a4','A4']])}</label><label class="f"><span>Direction</span>${sel('orient',[['landscape','Sideways (landscape)'],['portrait','Tall (portrait)']])}</label></div>${num('margin','Margins',10,60)}</div></details>
+    <details class="grp" open><summary>📐 Sizes</summary><div class="body">
+      ${num('cols','Grade columns per page',3,30)}${p.source==='book'&&p.fillNames?num('extraRows','Extra blank rows for new students',0,15):num('blankRows','Student rows',5,45)}
+      ${num('nameW','Name column width',80,320,5)}${num('titleH','Subject/standard box height',36,140,2)}${num('hTitle','Assessment row height (the big one)',30,160,2)}${num('hRow','Date & points row height',14,48)}
+      ${num('rowH','Student row height (0 = fill the page)',0,60)}${num('fontSize','Text size',7,16,.5)}</div></details>
+    <details class="grp"><summary>🎨 Look</summary><div class="body"><label class="f"><span>Colors</span>${sel('colorMode',[['soft','Soft pink'],['theme','Match my app theme'],['bw','Ink saver (gray)'],['none','Lines only']])}</label>
+      ${num('radius','Corner roundness',0,20)}${sw('stripes','Striped rows')}${sw('numbers','Row numbers')}${sw('photos','Tiny student photos')}${sw('showHeader','Subject & standard boxes on top')}${sw('inkGrades','Use trimester pen color')}${sw('footer','Footer with page numbers')}
+      <div class="grid2"><label class="f"><span>“Subject” label</span><input class="in" name="subjectLabel"></label><label class="f"><span>“Standard” label</span><input class="in" name="standardLabel"></label></div>
+      <div class="muted small">Row names (Assessment / Date / Points) and extra rows come from the gradebook's 🎛️ Customize.</div></div></details>
+    <details class="grp"><summary>💾 Saved layouts</summary><div class="body"><div class="row"><input class="in" id="pname" placeholder="Name this layout"><button class="btn" data-action="psave">Save</button></div>
+      ${state.printPresets.map((x,i)=>`<div class="list-row"><b class="grow">${esc(x.name)}</b><button class="btn sm" data-action="pload" data-i="${i}">Use</button><button class="icon-btn" data-action="pdel" data-i="${i}">🗑</button></div>`).join('')}
+      <button class="btn sm ghost" data-action="preset" style="justify-self:start">↺ Reset to default</button></div></details>
+    <button class="btn soft" data-action="aiOpen" data-id="layout" style="width:100%;margin-top:6px">✨ Describe a layout and let AI set it up</button>
+  </div>
+  <div class="preview"><canvas id="pv" width="1100" height="850"></canvas>
+    <div class="row" style="justify-content:center;margin:10px 0" id="pgnav"></div>
+    <div class="row wrap" style="justify-content:center"><button class="btn primary" data-action="pdf">⬇️ Download PDF</button><button class="btn" data-action="share">📤 Share / Email</button><button class="btn" data-action="printNow">🖨️ Print</button></div>
+    <div class="muted small" style="margin-top:8px">On iPhone/iPad, “Share / Email” opens the share sheet so you can Mail it to yourself.</div></div></div>`;
+};
+let pvTimer;function drawPreview(){const cv=$('#pv');if(!cv)return;const pages=printLayout(state.print);UI.printPage=clamp(UI.printPage||0,0,pages.length-1);const pg=pages[UI.printPage];
+  cv.width=1400;cv.height=Math.round(1400*pg.H/pg.W);drawCanvas(cv,pg);
+  $('#pgnav').innerHTML=pages.length>1?`<button class="icon-btn" data-action="pg" data-d="-1">◀</button><b>Page ${UI.printPage+1} of ${pages.length}</b><button class="icon-btn" data-action="pg" data-d="1">▶</button>`:'<span class="muted small">1 page</span>'}
+after.print=()=>{if(!tri(state.print.triId)||!state.trimesters.some(t=>t.id===state.print.triId))state.print.triId=state.activeTri;const f=$('#pform');const upd=()=>$$('input[type=range]',f).forEach(r=>{const o=$('#v-'+r.name,f);if(o)o.textContent=r.value});
+  bindForm(f,state.print,(path)=>{upd();save(true);clearTimeout(pvTimer);pvTimer=setTimeout(drawPreview,30);if(['bookId','fillNames'].includes(path))setTimeout(render,0)});upd();
+  if(state.print.source==='book'&&!book(state.print.bookId)){state.print.bookId=state.books[0]?.id}
+  document.fonts?.ready.then(drawPreview);drawPreview()};
+actions.psrc=d=>{state.print.source=d.k;if(d.k==='book'&&!book(state.print.bookId))state.print.bookId=state.books.find(b=>!b.archived)?.id||'';save(true);render()};
+actions.printBook=()=>{Object.assign(state.print,{source:'book',bookId:UI.bookId});save(true);go('print')};
+actions.pg=d=>{UI.printPage+=+d.d;drawPreview()};
+actions.psave=()=>{const n=$('#pname').value.trim()||`Layout ${state.printPresets.length+1}`;state.printPresets.push({name:n,cfg:{...state.print}});save();render();toast('Layout saved 💾')};
+actions.pload=d=>{state.print={...defaultPrint(),...state.printPresets[d.i].cfg};save();render()};
+actions.pdel=d=>{state.printPresets.splice(d.i,1);save();render()};
+actions.preset=()=>{const s=state.print.source,b=state.print.bookId;state.print={...defaultPrint(),source:s,bookId:b};save();render()};
+actions.pdf=async(d,el)=>{try{el.disabled=true;const doc=await makePDF();doc.save(pdfName());burst(el,10)}catch(e){toast('PDF failed: '+e.message)}finally{el.disabled=false}};
+actions.share=async(d,el)=>{try{el.disabled=true;const doc=await makePDF();const blob=doc.output('blob');const file=new File([blob],pdfName(),{type:'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:pdfName()})}else{download(blob,pdfName());toast('Downloaded — attach it to an email from your files')}}catch(e){if(e.name!=='AbortError')toast('Could not share: '+e.message)}finally{el.disabled=false}};
+actions.printNow=async(d,el)=>{try{el.disabled=true;const doc=await makePDF();const url=URL.createObjectURL(doc.output('blob'));const w=window.open(url);if(!w){download(doc.output('blob'),pdfName())}}catch(e){toast('Could not open: '+e.message)}finally{el.disabled=false}};
+
+/* ---------- Theme ---------- */
+const COLOR_FIELDS=[['bg','Background'],['surface','Cards'],['surface2','Soft fill'],['text','Text'],['muted','Quiet text'],['accent','Main accent'],['accent2','Second accent'],['border','Borders'],['good','Great score'],['mid','Okay score'],['low','Needs help']];
+views.theme=()=>{const t=state.settings.theme;const all=[...Object.entries(PRESETS),...state.settings.customThemes.map((c,i)=>['custom'+i,c])];
+  return`<div class="top"><div class="grow"><h1>🎀 Make it yours</h1><div class="sub">Every color, font and little detail — changes save instantly</div></div><button class="btn soft" data-action="aiOpen" data-id="theme">✨ Make a theme with AI</button></div>
+  <div class="card"><h3>Themes</h3><div class="presets">${all.map(([k,p])=>`<div class="preset ${t.preset===k?'on':''}" data-action="usePreset" data-k="${k}" style="background:${p.bg};color:${p.text};box-shadow:0 0 0 1.5px ${p.border}"><div class="sw">${['accent','accent2','surface2','good','low'].map(c=>`<i style="background:${p[c]}"></i>`).join('')}</div><b>${esc(p.name)}</b></div>`).join('')}</div></div>
+  <div class="card"><h3>Colors</h3><div class="colors" id="tcol">${COLOR_FIELDS.map(([k,l])=>`<label><input type="color" name="${k}">${l}</label>`).join('')}</div></div>
+  <div class="card"><h3>Feel</h3><div class="grid2"><label class="f"><span>Font</span><select class="in" name="font">${FONTS.map(([v,l])=>`<option value="${v}" style="font-family:'${v}'">${l}</option>`).join('')}</select></label>
+    <label class="f"><span>Background pattern</span><select class="in" name="pattern">${PATTERNS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>
+    <label class="f"><span>Roundness</span><input type="range" min="4" max="30" name="radius"></label>
+    <label class="f"><span>Spacing</span><select class="in" name="density"><option value="dense">Snug</option><option value="comfy">Comfy</option><option value="airy">Roomy</option></select></label></div>
+    <label class="switch">Little animations (hearts, bounces, sparkles) <input type="checkbox" class="tg" name="animations"></label></div>
+  <div class="card"><h3>Save & share</h3><div class="row wrap"><input class="in" id="tname" placeholder="Name your theme" style="max-width:220px"><button class="btn primary" data-action="saveTheme">💾 Save as my theme</button><button class="btn" data-action="copyTheme">📋 Copy theme code</button><button class="btn" data-action="pasteTheme">📥 Paste theme code</button></div>
+    ${state.settings.customThemes.length?`<div style="margin-top:10px">${state.settings.customThemes.map((c,i)=>`<div class="list-row"><b class="grow">${esc(c.name)}</b><button class="icon-btn" data-action="delTheme" data-i="${i}">🗑</button></div>`).join('')}</div>`:''}</div>`};
+after.theme=()=>bindForm($('#main'),state.settings.theme,()=>{state.settings.theme.preset='custom';applyTheme();save()});
+actions.usePreset=d=>{const p=d.k.startsWith('custom')?state.settings.customThemes[+d.k.slice(6)]:PRESETS[d.k];const t=state.settings.theme;Object.assign(t,JSON.parse(JSON.stringify(p)),{preset:d.k});delete t.name;applyTheme();save();render();burst($(`.preset[data-k="${d.k}"]`),10)};
+actions.saveTheme=()=>{const n=$('#tname').value.trim()||`My theme ${state.settings.customThemes.length+1}`;const t={...state.settings.theme,name:n};delete t.preset;state.settings.customThemes.push(t);state.settings.theme.preset='custom'+(state.settings.customThemes.length-1);save();render();toast('Theme saved 🎀')};
+actions.delTheme=d=>{state.settings.customThemes.splice(d.i,1);save();render()};
+actions.copyTheme=(d,el)=>{const t={...state.settings.theme};delete t.preset;copyText(JSON.stringify(t,null,1),el)};
+actions.pasteTheme=()=>importSheet('theme');
+function applyThemeJSON(o){const t=state.settings.theme;for(const[k]of COLOR_FIELDS)if(/^#[0-9a-f]{6}$/i.test(o[k]||''))t[k]=o[k].toLowerCase();
+  if(o.font){const f=FONTS.find(([v,l])=>(v+l).toLowerCase().includes(String(o.font).toLowerCase().split(' ')[0]));if(f)t.font=f[0]}
+  if(PATTERNS.some(([v])=>v===o.pattern))t.pattern=o.pattern;if(+o.radius)t.radius=clamp(+o.radius,4,30);t.preset='custom';
+  if(o.name){state.settings.customThemes.push({...t,name:o.name})}applyTheme();save()}
+
+/* ---------- AI Helper ---------- */
+const AI=()=>{const b=book(UI.bookId)||state.books.find(b=>!b.archived);const s=student(UI.recSid)||sortedStudents()[0];
+  const scores=s?state.books.filter(x=>!x.archived&&x.assessments.length).map(x=>`${x.subject} (${tri(x.triId).name}): `+x.assessments.map(a=>`${a.title} ${getGrade(a.id,s.id)||'—'}${a.points?'/'+a.points:''}`).join('; ')).join('\n'):'';
+  const notes=s?state.notes.filter(n=>n.sid===s.id).slice(-5).map(n=>`- ${n.tag}: ${n.text}`).join('\n'):'';
+  return[
+  {id:'theme',em:'🎀',title:'Dream up a theme',desc:'Describe a vibe — get a full color theme you can paste right in.',importer:'theme',
+   steps:['Change the words in [brackets] to your vibe.','Tap Copy prompt.','Paste it into ChatGPT, Claude or Gemini.','Copy the code it gives back.','Paste it in the box below and tap Apply.'],
+   prompt:`Make a color theme for my classroom gradebook app. The vibe: [soft pink and lavender, spring flowers, calm and cozy].
+
+Reply with ONLY a JSON object, no other text, using exactly these keys:
+{"name":"short theme name","bg":"#hex page background","surface":"#hex card color","surface2":"#hex soft fill","text":"#hex main text","muted":"#hex quiet text","accent":"#hex main accent","accent2":"#hex second accent","border":"#hex borders","good":"#hex pale green for great scores","mid":"#hex pale yellow for okay scores","low":"#hex pale red for needs-help scores","font":"one of: Quicksand, Nunito, Fredoka, Baloo, Patrick Hand","pattern":"one of: none, hearts, dots, gingham, stripes","radius":18}
+
+Keep text readable (strong contrast with bg and surface). Use 6-digit hex colors.`},
+  {id:'book',em:'📒',title:'Build a gradebook from a standard',desc:'Give it a standard — get a gradebook with kid-friendly assessments.',importer:'book',
+   steps:['Swap in your subject and standard.','Copy the prompt and paste it into your AI.','Copy its answer.','Paste below and tap Apply — a new gradebook appears.'],
+   prompt:`I'm a kindergarten teacher. Create a gradebook for this standard.
+Subject: [Math]
+Standard: [K.CC.A.1 Count to 100 by ones and by tens]
+How many assessments: [6]
+
+Reply with ONLY JSON, no other text:
+{"subject":"Math","standard":"code + short description","assessments":[{"title":"short name (max 5 words)","points":10}]}
+
+Make assessments short, concrete, and doable one-on-one with a 5-year-old, from easiest to hardest.`},
+  {id:'assess',em:'📝',title:'Plan more assessments',desc:'Adds new columns to the gradebook you have open.',importer:'assess',
+   steps:['Open the gradebook you want first (it uses that one).','Copy the prompt into your AI.','Paste the answer below and tap Apply.'],
+   prompt:`I'm a kindergarten teacher. My gradebook is "${b?.subject||'[subject]'}" for the standard "${b?.standard||'[standard]'}".
+I already have: ${b?.assessments.map(a=>a.title).join(', ')||'nothing yet'}.
+Suggest [4] more quick assessments that build on these.
+
+Reply with ONLY JSON: {"assessments":[{"title":"short name","points":10,"date":"YYYY-MM-DD or empty"}]}`},
+  {id:'roster',em:'🧸',title:'Clean up a messy class list',desc:'Paste a list from an email or spreadsheet — get students added.',importer:'roster',
+   steps:['Paste your messy list where it says [PASTE HERE].','Copy the prompt into your AI.','Paste its answer below and tap Apply.'],
+   prompt:`Turn this messy class list into clean JSON. Fix capitalization. Keep any grown-up names, emails, phone numbers and birthdays if they are there.
+
+[PASTE HERE]
+
+Reply with ONLY JSON:
+{"students":[{"first":"","last":"","parent":"","email":"","phone":"","birthday":"YYYY-MM-DD or empty"}]}`},
+  {id:'layout',em:'🖨️',title:'Design my printable page',desc:'Describe the page you want — get print settings applied.',importer:'layout',
+   steps:['Describe your perfect page in the [brackets].','Copy the prompt into your AI.','Paste the answer below and tap Apply, then look at the preview.'],
+   prompt:`Set up a printable gradebook page for me. What I want: [landscape, 15 columns, room for 22 kids, really big boxes for writing assessment names, gray to save ink].
+
+Reply with ONLY JSON using any of these keys (sizes are in points, 72 points = 1 inch):
+{"paper":"letter|legal|a4","orient":"landscape|portrait","margin":24,"cols":12,"blankRows":24,"nameW":165,"titleH":62,"hTitle":78,"hRow":22,"rowH":0,"fontSize":10,"colorMode":"soft|theme|bw|none","radius":8,"stripes":true,"numbers":true,"showHeader":true,"footer":true}
+
+Notes: cols = grade columns per page. hTitle = height of the assessment-name row. hRow = height of the date and points rows. rowH 0 = rows stretch to fill the page.`},
+  {id:'parent',em:'💌',title:'Write a note home',desc:'Uses one student’s scores (first name only) to draft a warm note.',importer:null,
+   steps:['Pick the student in Records → By student first.','Copy the prompt — it already has their scores.','Paste into your AI and tweak what it writes.'],
+   prompt:`Write a short, warm note to a kindergartner's family (4-6 sentences, simple words). Celebrate strengths first, then one thing to practice at home with a fun, specific activity idea.
+
+Child's first name: ${s?.first||'[name]'}
+Scores:
+${scores||'[scores]'}
+${notes?'My notes:\n'+notes:''}
+Tone: [cheerful and encouraging]`},
+  {id:'rubric',em:'⭐',title:'Make a simple rubric',desc:'A 1–4 kid-friendly rubric you can print or keep.',importer:null,
+   steps:['Fill in the assessment in [brackets].','Copy into your AI.','Copy the result into a note or print it.'],
+   prompt:`Make a simple 4-level rubric (4 = Exceeds, 3 = Meets, 2 = Approaching, 1 = Not yet) for this kindergarten assessment: [Count to 100 by tens].
+For each level give one short, observable sentence a teacher can check in 30 seconds. Also give the points it equals if the assessment is out of [10].`},
+  {id:'standards',em:'🗺️',title:'List the standards for a subject',desc:'Get a list you can turn into gradebooks.',importer:'books',
+   steps:['Fill in your state and subject.','Copy into your AI.','Paste the answer below to make one gradebook per standard (no grades yet).'],
+   prompt:`List the kindergarten [Math] standards for [my state / Common Core] that are usually taught in [Trimester 1].
+Reply with ONLY JSON: {"books":[{"subject":"Math","standard":"code + short description"}]}`},
+]};
+views.ai=()=>`<div class="top"><div class="grow"><h1>✨ AI Helper</h1><div class="sub">Copy a prompt → paste in any AI → paste the answer back. Nothing is sent anywhere by this app.</div></div></div>
+  <div class="ai-grid">${AI().map((r,i)=>`<div class="card ai-card" style="animation:pop .4s var(--ease) ${i*40}ms both" data-action="aiOpen" data-id="${r.id}"><div class="em">${r.em}</div><h3 style="margin:6px 0 4px">${r.title}</h3><div class="muted">${r.desc}</div>${r.importer?'<span class="pill" style="margin-top:10px;display:inline-block">Auto-applies ✓</span>':''}</div>`).join('')}</div>`;
+actions.aiOpen=d=>{const r=AI().find(x=>x.id===d.id);if(!r)return;
+  openSheet(`${r.em} ${r.title}`,`<ol class="steps">${r.steps.map(s=>`<li>${s}</li>`).join('')}</ol><pre class="prompt" id="pr" contenteditable="true" spellcheck="false">${esc(r.prompt)}</pre><button class="btn primary" id="cp">📋 Copy prompt</button>
+    ${r.importer?`<label class="f"><span>Paste the AI's answer here</span><textarea class="in" id="ans" rows="5" placeholder='{ ... }'></textarea></label><button class="btn" id="ap">✨ Apply</button>`:''}`,
+  {wide:true,onMount:s=>{$('#cp',s).onclick=e=>copyText($('#pr',s).innerText,e.currentTarget);$('#ap',s)&&($('#ap',s).onclick=()=>{try{const o=parseAI($('#ans',s).value);applyImport(r.importer,o);closeSheet()}catch(e){toast(e.message);$('#ans',s).classList.add('shake');setTimeout(()=>$('#ans',s).classList.remove('shake'),400)}})}})};
+function parseAI(txt){txt=String(txt).replace(/```(?:json)?/g,'').trim();const i=Math.min(...['{','['].map(c=>txt.indexOf(c)).filter(x=>x>=0));if(!isFinite(i))throw new Error("Couldn't find the code in that answer");
+  const open=txt[i],close=open==='{'?'}':']';const j=txt.lastIndexOf(close);try{return JSON.parse(txt.slice(i,j+1))}catch{throw new Error('That answer isn’t valid code — ask the AI to reply with only JSON')}}
+function applyImport(kind,o){
+  if(kind==='theme'){applyThemeJSON(o);go('theme');toast('Theme applied 🎀');return}
+  if(kind==='layout'){const keys=Object.keys(defaultPrint());for(const k of keys)if(k in o&&!['source','bookId','triId'].includes(k))state.print[k]=o[k];save();go('print');toast('Layout applied — check the preview 🖨️');return}
+  if(kind==='roster'){const list=o.students||o;if(!Array.isArray(list))throw new Error('Expected a list of students');list.forEach(x=>x.first&&state.students.push({id:uid(),first:String(x.first),last:String(x.last||''),parent:x.parent||'',email:x.email||'',phone:x.phone||'',birthday:/^\d{4}-\d\d-\d\d$/.test(x.birthday||'')?x.birthday:'',photo:'',tags:'',fields:{}}));log(`Imported ${list.length} students with AI`,'student');save();go('students');toast(`Added ${list.length} students 🧸`);return}
+  const mkA=a=>({id:uid(),title:String(a.title||'Untitled'),points:a.points??'',date:/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:'',extra:{}});
+  if(kind==='book'){const nb={id:uid(),subject:o.subject||'New subject',standard:o.standard||'',icon:EMOJIS[state.books.length%EMOJIS.length],color:BOOK_COLORS[state.books.length%BOOK_COLORS.length],triId:state.activeTri,headerRows:DEFAULT_HROWS(),assessments:(o.assessments||[]).map(mkA),showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now()};state.books.push(nb);log(`Created ${nb.subject} with AI`,'book');save();go('book',{bookId:nb.id});toast('Gradebook created ✨');return}
+  if(kind==='assess'){const b=book(UI.bookId)||state.books.find(b=>!b.archived);if(!b)throw new Error('Make a gradebook first');(o.assessments||o).forEach(a=>b.assessments.push(mkA(a)));save();go('book',{bookId:b.id});toast('Assessments added ✨');return}
+  if(kind==='books'){(o.books||o).forEach((x,i)=>state.books.push({id:uid(),subject:x.subject||'Subject',standard:x.standard||'',icon:EMOJIS[(state.books.length+i)%EMOJIS.length],color:BOOK_COLORS[(state.books.length)%BOOK_COLORS.length],triId:state.activeTri,headerRows:DEFAULT_HROWS(),assessments:[],showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now()}));save();go('books');toast('Gradebooks created ✨');return}
+}
+function importSheet(kind){openSheet('Paste code',`<textarea class="in" id="ans" rows="8" placeholder='{ ... }'></textarea>`,{foot:`<button class="btn" data-close>Cancel</button><button class="btn primary" id="ap">Apply</button>`,onMount:s=>{$('#ap',s).onclick=()=>{try{applyImport(kind,parseAI($('#ans',s).value));closeSheet()}catch(e){toast(e.message)}}}})}
+
+/* ---------- Settings ---------- */
+views.settings=()=>{const arch=state.books.filter(b=>b.archived);
+  return`<div class="top"><div class="grow"><h1>⚙️ Settings</h1></div></div>
+  <div class="card" id="prof"><h3>👩‍🏫 About you (prints on the header)</h3><div class="grid2"><label class="f"><span>Your name</span><input class="in" name="teacher" placeholder="Ms. ___"></label><label class="f"><span>School</span><input class="in" name="school"></label><label class="f"><span>Grade</span><input class="in" name="grade"></label><label class="f"><span>School year</span><input class="in" name="year" placeholder="2026–2027"></label></div></div>
+  <div class="card"><h3>✎ Trimesters & pen colors</h3><div class="muted small" style="margin-bottom:8px">Each trimester gets its own pen color — grades you type show up in that color, on screen and on paper.</div>
+    ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓ Current':'Make current'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}">🗑</button>`:''}</div>`).join('')}
+    <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button></div>
+  <div class="card"><h3>⚡ Quick grade buttons</h3><div class="muted small" style="margin-bottom:6px">Shown as one-tap buttons in Quick grade (separate with commas). Numbers 0 → points are added automatically.</div><input class="in" id="qv" value="${esc(state.settings.quickValues.join(', '))}"></div>
+  <div class="card"><h3>☁️ Sync across devices</h3>${Sync.panel()}</div>
+  <div class="card"><h3>🔒 Privacy</h3><div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
+    <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove passcode</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div></div>
+  <div class="card"><h3>💾 Backup</h3><div class="row wrap"><button class="btn" data-action="backup">⬇️ Download backup</button><button class="btn" data-action="restore">📥 Restore from backup</button></div></div>
+  ${arch.length?`<div class="card"><h3>🗃️ Archived gradebooks</h3>${arch.map(b=>`<div class="list-row">${b.icon} <b class="grow">${esc(b.subject)}</b><button class="btn sm" data-action="unarch" data-id="${b.id}">Bring back</button></div>`).join('')}</div>`:''}
+  <div class="card"><h3>🧹 Start fresh</h3><div class="row wrap"><button class="btn danger" data-action="reset">Erase everything on this device</button></div></div>`};
+after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());
+  $$('[data-tc]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tc].color=el.value;save()});$$('[data-tn]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tn].name=el.value;save()});
+  $('#qv').oninput=e=>{state.settings.quickValues=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);save()};Sync.mount?.()};
+actions.activeTri=d=>{state.activeTri=d.id;save();render();toast(`${tri(d.id).name} is current — new pen color ✎`)};
+actions.addTri=()=>{state.trimesters.push({id:'t'+uid(),name:`Period ${state.trimesters.length+1}`,color:'#e08a3c'});save();render()};
+actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');state.trimesters.splice(d.i,1);if(state.activeTri===t.id)state.activeTri=state.trimesters[0].id;save();render()};
+actions.unarch=d=>{book(d.id).archived=false;save();render()};
+actions.backup=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
+actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore')}catch{toast('That file isn’t a Blossom backup')}};f.click()};
+actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;save();applyTheme();go('books')},'Erase');
+
+/* ---------- Passcode lock ---------- */
+async function sha(s){if(crypto?.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('blossom:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}return String(hashStr('blossom:'+s))}
+function pinPad(title,onDone){const el=document.createElement('div');el.className='lock';let code='';
+  const draw=()=>{el.innerHTML=`<div class="card"><div style="font-size:42px">🌸</div><h3>${esc(title)}</h3><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<code.length?'on':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}">${k}</button>`).join('')}</div></div>`};
+  draw();el.onclick=async e=>{const k=e.target.dataset.k;if(k==null)return;code=k==='⌫'?code.slice(0,-1):(code+k).slice(0,4);draw();if(code.length===4){const ok=await onDone(code,el);if(ok===false){$('.card',el).classList.add('shake');code='';setTimeout(draw,400)}else el.remove()}};
+  document.addEventListener('keydown',function kd(e){if(!el.isConnected)return document.removeEventListener('keydown',kd);if(/^\d$/.test(e.key))$(`[data-k="${e.key}"]`,el)?.click();if(e.key==='Backspace')$('[data-k="⌫"]',el)?.click()});
+  document.body.append(el)}
+function lockScreen(){pinPad('Enter your passcode',async c=>(await sha(c))===state.settings.lockHash?true:false)}
+actions.lockNow=()=>lockScreen();
+actions.setPin=()=>pinPad('Choose a 4-digit passcode',c1=>{setTimeout(()=>pinPad('Type it again',async c2=>{if(c1!==c2)return false;state.settings.lockHash=await sha(c2);save();render();toast('Passcode set 🔒')}),50)});
+actions.rmPin=()=>pinPad('Enter your passcode to remove it',async c=>{if((await sha(c))!==state.settings.lockHash)return false;state.settings.lockHash='';save();render();toast('Passcode removed')});
+
+/* ======================================================================
+   SYNC — Google sign-in + Firestore (private per account). Optional.
+   ====================================================================== */
+const Sync={user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,
+  config(){return FIREBASE_CONFIG||JSON.parse(localStorage.getItem('blossom.fbconfig')||'null')},
+  pill(){if(!this.config())return`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ Sync is off</button>`;
+    return this.user?`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ ${esc(this.status||'Synced')}</button>`:`<button class="chip" data-action="signIn" style="width:100%;justify-content:center">🔐 Sign in with Google</button>`},
+  panel(){const c=this.config();
+    if(!c)return`<div class="muted small">Sign in with Google to keep your class on every device (phone, iPad, school computer). This needs a one-time setup by whoever made this app for you — paste the Firebase config here if you have it.</div><textarea class="in" id="fbc" rows="4" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}' style="margin-top:8px"></textarea><button class="btn" data-action="saveFb" style="margin-top:8px">Save config</button>`;
+    if(!this.user)return`<div class="muted small" style="margin-bottom:8px">Sign in and your grades, students, photos and theme follow you to every device. Only your Google account can read them.</div><button class="btn primary" data-action="signIn">🔐 Sign in with Google</button>${FIREBASE_CONFIG?'':' <button class="btn ghost sm" data-action="clearFb">Remove config</button>'}`;
+    return`<div class="row">${this.user.photoURL?`<span class="avatar" style="background-image:url('${esc(this.user.photoURL)}')"></span>`:''}<div class="grow"><b>${esc(this.user.displayName||this.user.email)}</b><div class="muted small">${esc(this.status)}</div></div><button class="btn sm" data-action="syncNow">Sync now</button><button class="btn sm" data-action="signOut">Sign out</button></div>`},
+  async init(){const c=this.config();if(!c)return;try{
+    const v='10.12.2';await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);await Promise.all([loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-auth-compat.js`),loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore-compat.js`)]);
+    if(!firebase.apps.length)firebase.initializeApp(c);this.auth=firebase.auth();this.db=firebase.firestore();
+    try{this.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
+    this.auth.getRedirectResult().catch(e=>toast('Sign-in: '+e.message));
+    this.auth.onAuthStateChanged(u=>{this.user=u;this.stop();if(u)this.start();renderShell();if(UI.view==='settings')render()});this.ready=true}catch(e){console.warn(e);this.status='Sync unavailable'}},
+  async signIn(){if(!this.ready){await this.init();if(!this.ready)return toast('Sync is not set up yet')}const p=new firebase.auth.GoogleAuthProvider();
+    try{await this.auth.signInWithPopup(p)}catch(e){if(/popup|operation-not-supported|web-storage/i.test(e.code||e.message))await this.auth.signInWithRedirect(p);else toast(e.message)}},
+  stop(){this.unsub.forEach(f=>f());this.unsub=[]},
+  ref(){return this.db.collection('users').doc(this.user.uid)},
+  strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{x.photo=x.photo?'@':''});return s},
+  start(){this.status='Connecting…';
+    this.unsub.push(this.ref().onSnapshot(snap=>{const d=snap.data();
+      if(!d){this.push(true);return}
+      if(d.device===DEVICE&&d.updatedAt===state.updatedAt){this.setStatus('Synced ✓');return}
+      if(d.updatedAt>state.updatedAt){const photos={};state.students.forEach(s=>photos[s.id]=s.photo);const inc=JSON.parse(d.state);inc.students.forEach(s=>{if(s.photo==='@')s.photo=photos[s.id]||''});
+        this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')}
+      else if(state.updatedAt>d.updatedAt)this.push(true)},e=>this.setStatus('Offline — saved here')));
+    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>{let ch=false;q.docChanges().forEach(c=>{const s=student(c.doc.id);if(s&&c.type!=='removed'&&s.photo!==c.doc.data().d){s.photo=c.doc.data().d;ch=true}});if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}}))},
+  schedule(){if(!this.user||this.applying)return;this.setStatus('Saving…');clearTimeout(this.pushTimer);this.pushTimer=setTimeout(()=>this.push(),1200)},
+  async push(){if(!this.user)return;try{const st=this.strip();await this.ref().set({state:JSON.stringify(st),updatedAt:state.updatedAt,device:DEVICE});
+      const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');const batch=this.db.batch();let n=0;
+      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]!==h){batch.set(this.ref().collection('photos').doc(s.id),{d:s.photo||''});sent[s.id]=h;n++}}
+      for(const id in sent)if(!student(id)){batch.delete(this.ref().collection('photos').doc(id));delete sent[id];n++}
+      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.setStatus('Synced ✓')}catch(e){this.setStatus('Offline — saved here')}},
+  setStatus(s){this.status=s;$$('.sync-pill').forEach(el=>el.innerHTML=this.pill())}
+};
+actions.signIn=()=>Sync.signIn();actions.signOut=()=>{Sync.auth.signOut();toast('Signed out — your class is still saved on this device')};actions.syncNow=()=>Sync.push();
+actions.saveFb=()=>{try{const o=parseAI($('#fbc').value);if(!o.apiKey||!o.projectId)throw new Error('Needs apiKey and projectId');localStorage.setItem('blossom.fbconfig',JSON.stringify(o));Sync.init().then(render);toast('Saved — now sign in ☁️')}catch(e){toast(e.message)}};
+actions.clearFb=()=>{localStorage.removeItem('blossom.fbconfig');location.reload()};
+
+/* ---------------- boot ---------------- */
+applyTheme();render();Sync.init();
+if(state.settings.lockHash)lockScreen();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(state.settings.lockHash&&Date.now()-(window._hiddenAt||Date.now())>5*60e3)lockScreen()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window._hiddenAt=Date.now()});
+window.addEventListener('resize',()=>{if(UI.view==='book')after.book()});
+</script>
+</body>
+</html>
