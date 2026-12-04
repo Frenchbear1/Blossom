@@ -1104,76 +1104,94 @@ function applyThemeJSON(o){const t=state.settings.theme;for(const[k]of COLOR_FIE
   if(o.name){state.settings.customThemes.push({...t,name:o.name})}applyTheme();save()}
 
 /* ---------- AI Helper ---------- */
-const AI=()=>{const b=book(UI.bookId)||state.books.find(b=>!b.archived);const s=student(UI.recSid)||sortedStudents()[0];
-  const scores=s?state.books.filter(x=>!x.archived&&x.assessments.length).map(x=>`${x.subject} (${tri(x.triId).name}): `+x.assessments.map(a=>`${a.title} ${getGrade(a.id,s.id)||'—'}${a.points?'/'+a.points:''}`).join('; ')).join('\n'):'';
-  const notes=s?state.notes.filter(n=>n.sid===s.id).slice(-5).map(n=>`- ${n.tag}: ${n.text}`).join('\n'):'';
+/* Each recipe: fields she fills in → build() writes the full prompt behind the scenes. */
+const AI=()=>{const books=state.books.filter(b=>!b.archived);const cur=book(UI.bookId)||books[0];const st=sortedStudents();
+  const scoresFor=s=>state.books.filter(x=>!x.archived&&x.assessments.length).map(x=>`${x.subject} (${tri(x.triId).name}): `+x.assessments.map(a=>`${a.title} ${getGrade(a.id,s.id)||'—'}${a.points?'/'+a.points:''}`).join('; ')).join('\n');
+  const notesFor=s=>state.notes.filter(n=>n.sid===s.id).slice(-5).map(n=>`- ${n.tag}: ${n.text}`).join('\n');
   return[
   {id:'theme',em:'🎀',title:'Dream up a theme',desc:'Describe a vibe — get a full color theme you can paste right in.',importer:'theme',
-   steps:['Tap Copy prompt.','Paste it into ChatGPT, Claude or Gemini.','Change the words in [brackets] to your vibe, then send it.','Copy the code it gives back.','Paste it in the box below and tap Apply.'],
-   prompt:`Make a color theme for my classroom gradebook app. The vibe: [soft pink and lavender, spring flowers, calm and cozy].
+   fields:[{id:'vibe',label:'What vibe do you want?',type:'textarea',ph:'soft pink and lavender, spring flowers, calm and cozy'},
+     {id:'dark',label:'Light or dark?',type:'select',opts:[['light','Light'],['dark','Dark']]}],
+   build:v=>`Make a color theme for my classroom gradebook app. The vibe: ${v.vibe}. It should be a ${v.dark} theme.
 
 Reply with ONLY a JSON object, no other text, using exactly these keys:
 {"name":"short theme name","bg":"#hex page background","surface":"#hex card color","surface2":"#hex soft fill","text":"#hex main text","muted":"#hex quiet text","accent":"#hex main accent","accent2":"#hex second accent","border":"#hex borders","good":"#hex pale green for great scores","mid":"#hex pale yellow for okay scores","low":"#hex pale red for needs-help scores","font":"one of: Quicksand, Nunito, Fredoka, Baloo, Patrick Hand","pattern":"one of: none, hearts, dots, gingham, stripes","radius":18}
 
 Keep text readable (strong contrast with bg and surface). Use 6-digit hex colors.`},
   {id:'book',em:'📒',title:'Build a gradebook from a standard',desc:'Give it a standard — get a gradebook with kid-friendly assessments.',importer:'book',
-   steps:['Copy the prompt and paste it into your AI.','Swap in your subject and standard in the [brackets], then send.','Copy its answer.','Paste below and tap Apply — a new gradebook appears.'],
-   prompt:`I'm a kindergarten teacher. Create a gradebook for this standard.
-Subject: [Math]
-Standard: [K.CC.A.1 Count to 100 by ones and by tens]
-How many assessments: [6]
+   fields:[{id:'subject',label:'Subject',ph:'Math'},{id:'standard',label:'Standard',type:'textarea',ph:'K.CC.A.1 Count to 100 by ones and by tens'},{id:'n',label:'How many assessments?',type:'number',ph:'6'}],
+   build:v=>`I'm a kindergarten teacher. Create a gradebook for this standard.
+Subject: ${v.subject}
+Standard: ${v.standard}
+How many assessments: ${v.n}
 
 Reply with ONLY JSON, no other text:
-{"subject":"Math","standard":"code + short description","assessments":[{"title":"short name (max 5 words)","points":10}]}
+{"subject":"${v.subject.replace(/"/g,'')}","standard":"code + short description","assessments":[{"title":"short name (max 5 words)","points":10}]}
 
 Make assessments short, concrete, and doable one-on-one with a 5-year-old, from easiest to hardest.`},
-  {id:'assess',em:'📝',title:'Plan more assessments',desc:'Adds new columns to the gradebook you have open.',importer:'assess',
-   steps:['Open the gradebook you want first (it uses that one).','Copy the prompt into your AI.','Paste the answer below and tap Apply.'],
-   prompt:`I'm a kindergarten teacher. My gradebook is "${b?.subject||'[subject]'}" for the standard "${b?.standard||'[standard]'}".
+  {id:'assess',em:'📝',title:'Plan more assessments',desc:'Adds new columns to one of your gradebooks.',importer:'assess',
+   fields:[{id:'bookId',label:'Which gradebook?',type:'select',opts:books.map(b=>[b.id,`${b.icon} ${b.subject} · ${tri(b.triId).name}`]),def:cur?.id},{id:'n',label:'How many more?',type:'number',ph:'4'},{id:'extra',label:'Anything specific? (optional)',type:'textarea',ph:'e.g. include one hands-on activity',opt:true}],
+   build:v=>{const b=book(v.bookId)||cur;return`I'm a kindergarten teacher. My gradebook is "${b?.subject||''}" for the standard "${b?.standard||''}".
 I already have: ${b?.assessments.map(a=>a.title).join(', ')||'nothing yet'}.
-Suggest [4] more quick assessments that build on these.
+Suggest ${v.n} more quick assessments that build on these.${v.extra?'\nAlso: '+v.extra:''}
 
-Reply with ONLY JSON: {"assessments":[{"title":"short name","points":10,"date":"YYYY-MM-DD or empty"}]}`},
+Reply with ONLY JSON: {"assessments":[{"title":"short name","points":10,"date":"YYYY-MM-DD or empty"}]}`}},
   {id:'roster',em:'🧸',title:'Clean up a messy class list',desc:'Paste a list from an email or spreadsheet — get students added.',importer:'roster',
-   steps:['Copy the prompt into your AI.','Replace [PASTE HERE] with your messy list, then send.','Paste its answer below and tap Apply.'],
-   prompt:`Turn this messy class list into clean JSON. Fix capitalization. Keep any grown-up names, emails, phone numbers and birthdays if they are there.
+   fields:[{id:'list',label:'Paste your messy list',type:'textarea',rows:7,ph:'ava martinez - mom Maria 555-0101\nCHEN, LIAM\nsophia j.'}],
+   build:v=>`Turn this messy class list into clean JSON. Fix capitalization. Keep any grown-up names, emails, phone numbers and birthdays if they are there.
 
-[PASTE HERE]
+${v.list}
 
 Reply with ONLY JSON:
 {"students":[{"first":"","last":"","parent":"","email":"","phone":"","birthday":"YYYY-MM-DD or empty"}]}`},
   {id:'layout',em:'🖨️',title:'Design my printable page',desc:'Describe the page you want — get print settings applied.',importer:'layout',
-   steps:['Copy the prompt into your AI.','Describe your perfect page in the [brackets], then send.','Paste the answer below and tap Apply, then look at the preview.'],
-   prompt:`Set up a printable gradebook page for me. What I want: [landscape, 15 columns, room for 22 kids, really big boxes for writing assessment names, gray to save ink].
+   fields:[{id:'want',label:'Describe your perfect page',type:'textarea',ph:'sideways, 15 columns, room for 22 kids, really big boxes for assessment names, gray to save ink'}],
+   build:v=>`Set up a printable gradebook page for me. What I want: ${v.want}.
 
 Reply with ONLY JSON using any of these keys (sizes are in points, 72 points = 1 inch):
 {"paper":"letter|legal|a4","orient":"landscape|portrait","margin":24,"cols":12,"blankRows":24,"nameW":165,"titleH":62,"hTitle":78,"hRow":22,"rowH":0,"fontSize":10,"colorMode":"soft|theme|bw|none","radius":8,"stripes":true,"numbers":true,"showHeader":true,"footer":true}
 
 Notes: cols = grade columns per page. hTitle = height of the assessment-name row. hRow = height of the date and points rows. rowH 0 = rows stretch to fill the page.`},
   {id:'parent',em:'💌',title:'Write a note home',desc:'Uses one student’s scores (first name only) to draft a warm note.',importer:null,
-   steps:['Pick the student in Records → By student first.','Copy the prompt — it already has their scores.','Paste into your AI and tweak what it writes.'],
-   prompt:`Write a short, warm note to a kindergartner's family (4-6 sentences, simple words). Celebrate strengths first, then one thing to practice at home with a fun, specific activity idea.
+   fields:[{id:'sid',label:'Which student?',type:'select',opts:st.map(x=>[x.id,fullName(x)]),def:(student(UI.recSid)||st[0])?.id},{id:'tone',label:'Tone',ph:'cheerful and encouraging'},{id:'extra',label:'Anything to mention? (optional)',type:'textarea',ph:'e.g. thank them for practicing sight words at home',opt:true}],
+   build:v=>{const s=student(v.sid);if(!s)return'';const sc=scoresFor(s),nt=notesFor(s);return`Write a short, warm note to a kindergartner's family (4-6 sentences, simple words). Celebrate strengths first, then one thing to practice at home with a fun, specific activity idea.
 
-Child's first name: ${s?.first||'[name]'}
+Child's first name: ${s.first}
 Scores:
-${scores||'[scores]'}
-${notes?'My notes:\n'+notes:''}
-Tone: [cheerful and encouraging]`},
+${sc||'(no scores yet)'}
+${nt?'My notes:\n'+nt+'\n':''}Tone: ${v.tone}${v.extra?'\nAlso mention: '+v.extra:''}`}},
   {id:'rubric',em:'⭐',title:'Make a simple rubric',desc:'A 1–4 kid-friendly rubric you can print or keep.',importer:null,
-   steps:['Copy into your AI.','Fill in the assessment in the [brackets], then send.','Copy the result into a note or print it.'],
-   prompt:`Make a simple 4-level rubric (4 = Exceeds, 3 = Meets, 2 = Approaching, 1 = Not yet) for this kindergarten assessment: [Count to 100 by tens].
-For each level give one short, observable sentence a teacher can check in 30 seconds. Also give the points it equals if the assessment is out of [10].`},
+   fields:[{id:'what',label:'Which assessment?',ph:'Count to 100 by tens'},{id:'pts',label:'Out of how many points?',type:'number',ph:'10'}],
+   build:v=>`Make a simple 4-level rubric (4 = Exceeds, 3 = Meets, 2 = Approaching, 1 = Not yet) for this kindergarten assessment: ${v.what}.
+For each level give one short, observable sentence a teacher can check in 30 seconds. Also give the points each level equals if the assessment is out of ${v.pts}.`},
   {id:'standards',em:'🗺️',title:'List the standards for a subject',desc:'Get a list you can turn into gradebooks.',importer:'books',
-   steps:['Copy into your AI.','Fill in your state and subject in the [brackets], then send.','Paste the answer below to make one gradebook per standard (no grades yet).'],
-   prompt:`List the kindergarten [Math] standards for [my state / Common Core] that are usually taught in [Trimester 1].
-Reply with ONLY JSON: {"books":[{"subject":"Math","standard":"code + short description"}]}`},
+   fields:[{id:'subject',label:'Subject',ph:'Math'},{id:'where',label:'State or framework',ph:'Common Core'},{id:'when',label:'When do you teach them?',ph:'Trimester 1'}],
+   build:v=>`List the kindergarten ${v.subject} standards for ${v.where} that are usually taught in ${v.when}.
+Reply with ONLY JSON: {"books":[{"subject":"${v.subject.replace(/"/g,'')}","standard":"code + short description"}]}`},
 ]};
-views.ai=()=>`<div class="top"><div class="grow"><h1>✨ AI Helper</h1><div class="sub">Copy a prompt → paste in any AI → paste the answer back. Nothing is sent anywhere by this app.</div></div>${viewSwitch('ai',[['cards','Cards'],['list','List']])}</div>
+views.ai=()=>`<div class="top"><div class="grow"><h1>✨ AI Helper</h1><div class="sub">Type what you want → Copy → paste into any AI. Nothing is sent anywhere by this app.</div></div>${viewSwitch('ai',[['cards','Cards'],['list','List']])}</div>
   ${vmode('ai')==='list'?`<div class="card listc">${AI().map(r=>`<div class="list-row lrow" data-action="aiOpen" data-id="${r.id}"><span class="bub" style="background:var(--surface2)">${r.em}</span><div class="mid"><b>${r.title}</b><div class="std1">${r.desc}</div></div><span class="chev"></span></div>`).join('')}</div>`:''}<div class="ai-grid ${vmode('ai')==='list'?'hide':''}">${AI().map((r,i)=>`<div class="card ai-card" style="animation:pop .4s var(--ease) ${i*40}ms both" data-action="aiOpen" data-id="${r.id}"><div class="em">${r.em}</div><div style="min-width:0"><h3 style="margin:0 0 3px">${r.title}</h3><div class="muted small">${r.desc}</div>${r.importer?'<span class="pill" style="margin-top:8px;display:inline-block">Auto-applies ✓</span>':''}</div></div>`).join('')}</div>`;
-actions.aiOpen=d=>{const r=AI().find(x=>x.id===d.id);if(!r)return;
-  openSheet(`${r.em} ${r.title}`,`<ol class="steps">${r.steps.map(s=>`<li>${s}</li>`).join('')}</ol><pre class="prompt" id="pr">${esc(r.prompt)}</pre><button class="btn primary" id="cp">📋 Copy prompt</button>
-    ${r.importer?`<label class="f"><span>Paste the AI's answer here</span><textarea class="in" id="ans" rows="5" placeholder='{ ... }'></textarea></label><button class="btn" id="ap">✨ Apply</button>`:''}`,
-  {wide:true,onMount:s=>{$('#cp',s).onclick=e=>copyText($('#pr',s).innerText,e.currentTarget);$('#ap',s)&&($('#ap',s).onclick=()=>{try{const o=parseAI($('#ans',s).value);applyImport(r.importer,o);closeSheet()}catch(e){toast(e.message);$('#ans',s).classList.add('shake');setTimeout(()=>$('#ans',s).classList.remove('shake'),400)}})}})};
+const aiVals=()=>{try{return JSON.parse(localStorage.getItem('blossom.aiVals')||'{}')}catch{return{}}};
+actions.aiOpen=d=>{const r=AI().find(x=>x.id===d.id);if(!r)return;const saved=aiVals()[r.id]||{};
+  const fld=f=>{const v=saved[f.id]??f.def??'';const ph=f.ph?` placeholder="${esc(f.ph)}"`:'';
+    const inp=f.type==='textarea'?`<textarea class="in" data-f="${f.id}" rows="${f.rows||3}"${ph}>${esc(v)}</textarea>`
+      :f.type==='select'?`<select class="in" data-f="${f.id}">${f.opts.map(([k,l])=>`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>`
+      :`<input class="in" data-f="${f.id}" ${f.type==='number'?'type="number" inputmode="numeric" min="1"':''} value="${esc(v)}"${ph}>`;
+    return`<label class="f"><span>${esc(f.label)}</span>${inp}</label>`};
+  const steps=['Tell it what you want below.','Tap <b>Copy for AI</b>.','Paste into ChatGPT, Claude or Gemini and send.',...(r.importer?['Copy its answer, paste it at the bottom and tap <b>Apply</b>.']:['Use what it writes!'])];
+  const empty=r.fields.some(f=>f.type==='select'&&!f.opts.length);
+  openSheet(`${r.em} ${r.title}`,`<ol class="steps">${steps.map(s=>`<li><span>${s}</span></li>`).join('')}</ol>
+    ${empty?`<div class="card" style="background:var(--surface2);border:0">${r.id==='parent'?'Add some students first.':'Make a gradebook first.'}</div>`:`<div style="display:grid;gap:10px" id="aif">${r.fields.map(fld).join('')}</div>
+    <button class="btn primary" id="cp" style="min-height:48px">📋 Copy for AI</button>
+    <details class="fold card inset" style="padding:10px 14px"><summary><span class="ft" style="font-size:14px">👀 See the full prompt</span></summary><div class="fbody"><pre class="prompt" id="pr"></pre></div></details>`}
+    ${r.importer&&!empty?`<label class="f"><span>Paste the AI's answer here</span><textarea class="in" id="ans" rows="4" placeholder='{ ... }'></textarea></label><button class="btn" id="ap">✨ Apply</button>`:''}`,
+  {wide:true,onMount:s=>{if(empty)return;
+    const vals=()=>{const o={};$$('[data-f]',s).forEach(el=>{const f=r.fields.find(x=>x.id===el.dataset.f);o[f.id]=el.value.trim()||(f.opt?'':f.ph||'')});return o};
+    const store=()=>{const all=aiVals();const o={};$$('[data-f]',s).forEach(el=>o[el.dataset.f]=el.value);all[r.id]=o;localStorage.setItem('blossom.aiVals',JSON.stringify(all))};
+    const prev=()=>{$('#pr',s).textContent=r.build(vals())};prev();
+    $('#aif',s).addEventListener('input',()=>{prev();store()});$('#aif',s).addEventListener('change',()=>{prev();store()});
+    $('#cp',s).onclick=e=>{copyText(r.build(vals()),e.currentTarget);const b=e.currentTarget;b.textContent='✓ Copied — now paste it into your AI';setTimeout(()=>b.textContent='📋 Copy for AI',2500)};
+    $('#ap',s)&&($('#ap',s).onclick=()=>{try{const o=parseAI($('#ans',s).value);if(r.id==='assess')UI.bookId=vals().bookId;applyImport(r.importer,o);closeSheet()}catch(e){toast(e.message);$('#ans',s).classList.add('shake');setTimeout(()=>$('#ans',s).classList.remove('shake'),400)}})}})};
 function parseAI(txt){txt=String(txt).replace(/```(?:json)?/g,'').trim();const i=Math.min(...['{','['].map(c=>txt.indexOf(c)).filter(x=>x>=0));if(!isFinite(i))throw new Error("Couldn't find the code in that answer");
   const open=txt[i],close=open==='{'?'}':']';const j=txt.lastIndexOf(close);try{return JSON.parse(txt.slice(i,j+1))}catch{throw new Error('That answer isn’t valid code — ask the AI to reply with only JSON')}}
 function applyImport(kind,o){
@@ -1324,7 +1342,7 @@ const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],p
     if(!firebase.apps.length)firebase.initializeApp(c);this.auth=firebase.auth();this.db=firebase.firestore();
     try{this.db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
     this.auth.getRedirectResult().catch(e=>toast('Sign-in: '+e.message));
-    this.auth.onAuthStateChanged(async u=>{this.user=u;this.stop();if(u){await this.loadKey();this.start()}renderShell();if(UI.view==='settings')render()});this.ready=true}catch(e){console.warn(e);this.status='Sync unavailable'}},
+    this.auth.onAuthStateChanged(async u=>{this.user=u;this.authKnown=this.authKnown||Date.now();this.stop();if(u){await this.loadKey();this.start()}renderShell();if(UI.view==='settings')render()});this.ready=true}catch(e){console.warn(e);this.status='Sync unavailable'}},
   async signIn(){if(!this.ready){await this.init();if(!this.ready)return toast('Sync is not set up yet')}const p=new firebase.auth.GoogleAuthProvider();
     try{await this.auth.signInWithPopup(p)}catch(e){if(/popup|operation-not-supported|web-storage/i.test(e.code||e.message))await this.auth.signInWithRedirect(p);else toast(e.message)}},
   // ----- data key on this device -----
@@ -1443,8 +1461,10 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
    It comes back on every launch until encryption is on.
    ====================================================================== */
 const Setup={el:null,step:null,busy:false,
-  needed(){if(!Sync.config()||!Sync.ready)return false;if(this.later)return false;
-    if(!Sync.user)return true;if(!Sync.seen)return!!this.el;return!Sync.crypt},
+  needed(){if(!Sync.config()||!Sync.ready||!Sync.authKnown)return false;if(this.later)return false;
+    if(!Sync.user)return Date.now()-Sync.authKnown>1500; // give a remembered sign-in a moment to come back
+    if(localStorage.getItem('blossom.e2eDone')===Sync.user.uid&&!this.el)return false; // already set up on this device
+    if(!Sync.seen)return!!this.el;if(Sync.crypt){localStorage.setItem('blossom.e2eDone',Sync.user.uid);return false}return true},
   check(){if(this.busy)return;if(this.needed()){if(!this.el)this.open();this.route()}else if(this.el)this.close()},
   open(){this.el=document.createElement('div');this.el.className='wiz';document.body.append(this.el);requestAnimationFrame(()=>this.el.classList.add('open'));this.step=null},
   close(){const el=this.el;this.el=null;this.step=null;if(!el)return;el.classList.remove('open');setTimeout(()=>el.remove(),300)},
