@@ -368,6 +368,21 @@ select.in{text-overflow:ellipsis}
   .sheet.dragging .sheet-body{overflow:hidden}
 }
 
+/* ---------- setup wizard ---------- */
+.wiz{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:calc(16px + var(--safe-t)) 16px calc(16px + var(--safe-b));background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .3s;overflow-y:auto}
+.wiz.open{opacity:1}
+.wcard{width:min(440px,100%);background:var(--surface);border:1.5px solid var(--border);border-radius:28px;padding:22px 22px 18px;box-shadow:0 30px 70px -24px rgba(60,20,40,.35);animation:pop .45s var(--ease) both}
+.wcard h2{font-size:23px;line-height:1.2;margin:4px 0 8px}
+.wcard p{margin:0 0 14px;color:var(--muted);font-weight:600;line-height:1.45}
+.wcard .f{margin-bottom:10px}
+.wic{font-size:40px;width:68px;height:68px;border-radius:22px;display:grid;place-items:center;background:var(--surface2);margin-bottom:10px}
+.wic.spin{animation:bob 1.4s ease-in-out infinite}
+.wdots{display:flex;gap:6px;margin-bottom:16px}.wdots i{height:6px;flex:1;border-radius:9px;background:var(--surface2);transition:background .3s}.wdots i.done{background:color-mix(in srgb,var(--accent) 45%,var(--surface2))}.wdots i.on{background:var(--accent)}
+.wlist{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px;font-weight:700}.wlist li{background:var(--surface2);padding:10px 12px;border-radius:14px}
+.wgo{width:100%;min-height:48px;font-size:16px;margin-top:4px}
+.werr{color:#c4405a;font-weight:700;min-height:1.3em;font-size:.88em;margin-bottom:4px}
+.wkey{text-align:center;font:800 clamp(16px,5.4vw,24px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:.04em;white-space:nowrap;overflow-x:auto;padding:16px 8px;background:var(--surface2);border-radius:16px;user-select:all;-webkit-user-select:all;margin-bottom:10px}
+.wlater{display:block;margin:12px auto 0;background:none;border:0;color:var(--muted);font-weight:700;font-size:.85em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* ---------- confirm dialog ---------- */
 .cfm{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:20px}
 .cfm-bg{position:absolute;inset:0;background:rgba(60,30,45,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
@@ -1274,7 +1289,7 @@ function askNewPassword(title='Choose a password',why=''){
 /* Show a recovery key until she confirms she saved it. */
 function showRecovery(rec){return new Promise(res=>{let done=false;
   openSheet('Save your recovery key',`<div class="muted" style="font-weight:600">If you ever forget your password, this key unlocks your class instead. Nobody else has it — not Google, not the app's maker.</div>
-    <div style="text-align:center;font:800 26px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;padding:18px 8px;background:var(--surface2);border-radius:16px;user-select:all;-webkit-user-select:all" id="rk">${esc(rec)}</div>
+    <div style="text-align:center;font:800 clamp(16px,5.4vw,26px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:.04em;white-space:nowrap;overflow-x:auto;padding:18px 8px;background:var(--surface2);border-radius:16px;user-select:all;-webkit-user-select:all" id="rk">${esc(rec)}</div>
     <div class="grid2" style="grid-template-columns:1fr 1fr"><button class="btn" id="cp">📋 Copy</button><button class="btn" id="dl">⬇️ Save as file</button></div>
     <div class="muted small">Good places: a photo in your phone, a note in your desk, or your password manager.</div>
     <label class="switch">I saved my recovery key <input type="checkbox" class="tg" id="ok1"></label>`,
@@ -1384,10 +1399,11 @@ actions.signIn=()=>Sync.signIn();
 actions.signOut=()=>confirmSheet('Sign out on this device? Your class stays saved here.',()=>{Sync.forgetKey();Sync.auth.signOut();toast('Signed out — your class is still saved on this device')},'Sign out',{icon:'👋'});
 actions.syncNow=()=>Sync.push();
 actions.e2eUnlock=()=>Sync.askUnlock();
+async function enableE2E(p){const{crypt,raw,recovery}=await E2E.create(p);
+  await Sync.withLock(async()=>{await Sync.setKey(raw);Sync.crypt=crypt;localStorage.removeItem('blossom.photosSent');state.updatedAt=Date.now();save(true);await Sync.push()});return recovery}
 actions.e2eOn=async()=>{
   const p=await askNewPassword('Turn on encryption','Pick a password you’ll remember. You type it once on each new device — this one stays unlocked.');if(!p)return;
-  toast('Encrypting… 🔐');const{crypt,raw,recovery}=await E2E.create(p);
-  await Sync.withLock(async()=>{await Sync.setKey(raw);Sync.crypt=crypt;localStorage.removeItem('blossom.photosSent');state.updatedAt=Date.now();save(true);await Sync.push()});
+  toast('Encrypting… 🔐');const recovery=await enableE2E(p);
   render();await showRecovery(recovery);toast('Encryption is on 🔐');burst($('main'),14,['🔐','💗','✨'])};
 actions.e2ePass=async()=>{const p=await askNewPassword('Change password');if(!p)return;await Sync.withLock(async()=>{Sync.crypt=await E2E.rewrap(Sync.crypt,Sync.raw,{password:p});state.updatedAt=Date.now();save(true);await Sync.push()});toast('Password changed 🔐')};
 actions.e2eRec=()=>confirmSheet('Make a new recovery key? Your old one will stop working.',async()=>{const r=E2E.newRecovery();await Sync.withLock(async()=>{Sync.crypt=await E2E.rewrap(Sync.crypt,Sync.raw,{recovery:r});state.updatedAt=Date.now();save(true);await Sync.push()});await showRecovery(r)},'Make new key',{icon:'🔑',keep:true});
@@ -1415,6 +1431,63 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 {let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<300&&!e.target.closest('input,textarea,select,[contenteditable]')){e.preventDefault();e.target.click?.()}last=n},{passive:false})}
+
+/* ======================================================================
+   ONE-TIME PRIVACY SETUP — walks her through only the steps she hasn't
+   done yet (sign in → password → recovery key → optional passcode).
+   It comes back on every launch until encryption is on.
+   ====================================================================== */
+const Setup={el:null,step:null,busy:false,
+  needed(){if(!Sync.config()||!Sync.ready)return false;if(this.later)return false;
+    if(!Sync.user)return true;if(!Sync.seen)return!!this.el;return!Sync.crypt},
+  check(){if(this.busy)return;if(this.needed()){if(!this.el)this.open();this.route()}else if(this.el)this.close()},
+  open(){this.el=document.createElement('div');this.el.className='wiz';document.body.append(this.el);requestAnimationFrame(()=>this.el.classList.add('open'));this.step=null},
+  close(){const el=this.el;this.el=null;this.step=null;if(!el)return;el.classList.remove('open');setTimeout(()=>el.remove(),300)},
+  steps(){const a=['welcome'];if(!(this._started?this._hadUser:!!Sync.user))a.push('signin');a.push('password','recovery');if(!state.settings.lockHash&&!state.settings.setupPinAsked)a.push('passcode');a.push('done');return a},
+  route(){if(this.busy)return;let want;
+    if(!this._started)want='welcome';else if(!Sync.user)want='signin';else if(!Sync.seen)want='checking';else want='password';
+    if(this.step!==want)this.show(want)},
+  show(step,data){this.step=step;const st=this.steps();const i=Math.max(0,st.indexOf(step==='checking'?'signin':step));
+    const dots=`<div class="wdots">${st.map((s,k)=>`<i class="${k<i?'done':k===i?'on':''}"></i>`).join('')}</div>`;
+    const later=['welcome','signin','checking','password'].includes(step)?`<button class="wlater" data-w="later">Remind me next time</button>`:'';
+    const V={
+      welcome:`<div class="wic">🌸</div><h2>Let's keep your class private</h2><p>A quick one-time setup so your grades, notes and photos sync to all your devices, and nobody else can read them. Not Google, and not whoever made this app.</p>
+        <ul class="wlist"><li>🔐 Pick a password for your class</li><li>🔑 Save a backup key in case you forget it</li><li>⏱️ Takes about a minute</li></ul><button class="btn primary wgo" data-w="start">Let's do it</button>`,
+      signin:`<div class="wic">☁️</div><h2>Sign in with Google</h2><p>This keeps your class on your phone, iPad and computer. Use the Google account you'll use on all of them.</p><button class="btn primary wgo" data-w="signin">🔐 Sign in with Google</button>`,
+      checking:`<div class="wic spin">🌸</div><h2>Checking your account…</h2><p>One second.</p>`,
+      password:`<div class="wic">🔐</div><h2>Pick a password for your class</h2><p>Your class gets scrambled with this before it leaves this device. You'll type it once on each new device. This one stays unlocked.</p>
+        <label class="f"><span>Password (8+ characters)</span><input class="in" id="wp1" type="password" autocomplete="new-password"></label>
+        <label class="f"><span>Type it again</span><input class="in" id="wp2" type="password" autocomplete="new-password"></label>
+        <div class="werr" id="werr"></div><button class="btn primary wgo" data-w="pw">Continue</button>`,
+      working:`<div class="wic spin">🔐</div><h2>Locking up your class…</h2><p>Scrambling your grades, notes and photos.</p>`,
+      recovery:`<div class="wic">🔑</div><h2>Save your recovery key</h2><p>If you ever forget your password, this key gets you back in. Nobody else has a copy, so keep it somewhere safe.</p>
+        <div class="wkey" id="wkey">${esc(data||'')}</div><div class="grid2" style="grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-w="copy">📋 Copy</button><button class="btn" data-w="file">⬇️ Save as file</button></div>
+        <p class="small" style="margin:10px 0 0">Good spots: a photo on your phone, a note in your desk drawer, or your password manager.</p>
+        <label class="switch" style="margin-top:6px">I saved my recovery key <input type="checkbox" class="tg" id="wsaved"></label><button class="btn primary wgo" data-w="saved" disabled>Continue</button>`,
+      passcode:`<div class="wic">🔒</div><h2>Add a passcode? <span class="pill">optional</span></h2><p>A 4-digit code that hides your class if someone picks up your phone or iPad. It asks again after 5 minutes away.</p>
+        <button class="btn primary wgo" data-w="pin">Set a passcode</button><button class="btn ghost" data-w="skippin" style="width:100%;margin-top:6px">Skip for now</button>`,
+      done:`<div class="wic">🎉</div><h2>You're all set!</h2><p>Your class is encrypted and syncing. On a new device, sign in with Google and type your password once.</p><button class="btn primary wgo" data-w="finish">Start grading 💗</button>`};
+    this.el.innerHTML=`<div class="wcard" data-step="${step}">${dots}${V[step]}${later}</div>`;
+    const f=$('#wp1',this.el);if(f)setTimeout(()=>f.focus(),350);
+    $('#wp2',this.el)?.addEventListener('keydown',e=>{if(e.key==='Enter')this.act('pw')});
+    $('#wsaved',this.el)?.addEventListener('change',e=>{$('[data-w=saved]',this.el).disabled=!e.target.checked});
+    this.el.onclick=e=>{const b=e.target.closest('[data-w]');if(b&&!b.disabled)this.act(b.dataset.w)}},
+  async act(w){
+    if(w==='later'){this.later=true;this.close();toast('No problem, I’ll ask next time 🌸');return}
+    if(w==='start'){this._started=true;this._hadUser=!!Sync.user;return this.route()}
+    if(w==='signin'){Sync.signIn();return}
+    if(w==='pw'){const a=$('#wp1',this.el).value,b=$('#wp2',this.el).value,er=$('#werr',this.el);
+      if(!pwOK(a))return er.textContent='Use at least 8 characters.';if(a!==b)return er.textContent='Those passwords don’t match.';
+      if(Sync.crypt)return this.close(); // turned on from another device meanwhile
+      this.busy=true;this.show('working');try{const rec=await enableE2E(a);this._rec=rec;this.show('recovery',rec);burst($('.wcard'),10,['🔐','✨','💗'])}catch(e){this.busy=false;this.show('password');$('#werr',this.el).textContent='Something went wrong: '+e.message}return}
+    if(w==='copy')return copyText(this._rec,$('[data-w=copy]',this.el));
+    if(w==='file')return download(new Blob([`Blossom Gradebook recovery key\n\n${this._rec}\n\nUse this if you forget your Blossom password.\nKeep it somewhere safe and private.\n`],{type:'text/plain'}),'Blossom recovery key.txt');
+    if(w==='saved'){this._rec=null;return this.show(this.steps().includes('passcode')?'passcode':'done')}
+    if(w==='skippin'){state.settings.setupPinAsked=true;save();return this.show('done')}
+    if(w==='pin'){state.settings.setupPinAsked=true;save();actions.setPin();const t=setInterval(()=>{if(!$('.lock')){clearInterval(t);this.show('done')}},400);return}
+    if(w==='finish'){this.busy=false;this.close();render();burst($('main'),18);toast('Encryption is on 🔐')}
+  }};
+setInterval(()=>Setup.check(),700);
 
 /* ---------------- boot ---------------- */
 applyTheme();render();Sync.init();
