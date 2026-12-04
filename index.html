@@ -1198,7 +1198,9 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.p
   ${Install.installed()?'':fold('set-install','📲 Install as an app',`<div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button>`,{open:true})}
   ${fold('set-sync','☁️ Sync across devices',Sync.panel(),{open:true,sum:Sync.user?'On':'Off'})}
   ${fold('set-priv','🔒 Privacy',`<div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
-    <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div>`,{sum:state.settings.lockHash?'Passcode on':'No passcode'})}
+    <div class="row wrap">${state.settings.lockHash?`<button class="btn" data-action="lockNow">🔒 Lock now</button><button class="btn" data-action="setPin">Change passcode</button><button class="btn danger" data-action="rmPin">Remove</button>`:`<button class="btn primary" data-action="setPin">Set a 4-digit passcode</button>`}</div>
+    ${state.settings.lockHash?`<label class="f" style="margin-top:12px"><span>Ask for the passcode</span><select class="in" id="lockAfter">${LOCK_OPTS.map(([v,l])=>`<option value="${v}" ${lockAfter()===v?'selected':''}>${l}</option>`).join('')}</select></label>
+      <div class="muted small" style="margin-top:6px">Counts time away from the app and time sitting idle with it open.</div>`:''}`,{sum:state.settings.lockHash?'🔒 '+(LOCK_OPTS.find(o=>o[0]===lockAfter())?.[2]||''):'No passcode'})}
   ${fold('set-backup','💾 Backup',`<div class="row wrap"><button class="btn" data-action="backup">⬇️ Download backup</button><button class="btn" data-action="restore">📥 Restore</button></div>`)}
   ${arch.length?fold('set-arch','🗃️ Archived gradebooks',arch.map(b=>`<div class="list-row">${b.icon} <b class="grow">${esc(b.subject)}</b><button class="btn sm" data-action="unarch" data-id="${b.id}">Bring back</button></div>`).join(''),{sum:String(arch.length)}):''}
   ${fold('set-reset','🧹 Start fresh',`<button class="btn danger" data-action="reset">Erase everything on this device</button>`)}`};
@@ -1227,7 +1229,10 @@ function pinPad(title,onDone){const el=document.createElement('div');el.classNam
   draw();el.onclick=async e=>{const k=e.target.dataset.k;if(k==null)return;code=k==='⌫'?code.slice(0,-1):(code+k).slice(0,4);draw();if(code.length===4){const ok=await onDone(code,el);if(ok===false){$('.card',el).classList.add('shake');code='';setTimeout(draw,400)}else el.remove()}};
   document.addEventListener('keydown',function kd(e){if(!el.isConnected)return document.removeEventListener('keydown',kd);if(/^\d$/.test(e.key))$(`[data-k="${e.key}"]`,el)?.click();if(e.key==='Backspace')$('[data-k="⌫"]',el)?.click()});
   document.body.append(el)}
-function lockScreen(){pinPad('Enter your passcode',async c=>(await sha(c))===state.settings.lockHash?true:false)}
+const LOCK_OPTS=[[0,'Every time I open or come back to the app','Every time'],[1,'After 1 minute','1 min'],[5,'After 5 minutes','5 min'],[15,'After 15 minutes','15 min'],[30,'After 30 minutes','30 min'],[60,'After 1 hour','1 hour'],[-1,'Only when the app first starts','On start']];
+const lockAfter=()=>{const v=state.settings.lockAfter;return LOCK_OPTS.some(o=>o[0]===v)?v:5};
+let lastActive=Date.now();
+function lockScreen(){if($('.lock'))return;pinPad('Enter your passcode',async c=>{const ok=(await sha(c))===state.settings.lockHash;if(ok)lastActive=Date.now();return ok})}
 actions.lockNow=()=>lockScreen();
 actions.setPin=()=>pinPad('Choose a 4-digit passcode',c1=>{setTimeout(()=>pinPad('Type it again',async c2=>{if(c1!==c2)return false;state.settings.lockHash=await sha(c2);save();render();toast('Passcode set 🔒')}),50)});
 actions.rmPin=()=>pinPad('Enter your passcode to remove it',async c=>{if((await sha(c))!==state.settings.lockHash)return false;state.settings.lockHash='';save();render();toast('Passcode removed')});
@@ -1464,7 +1469,7 @@ const Setup={el:null,step:null,busy:false,
         <div class="wkey" id="wkey">${esc(data||'')}</div><div class="grid2" style="grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-w="copy">📋 Copy</button><button class="btn" data-w="file">⬇️ Save as file</button></div>
         <p class="small" style="margin:10px 0 0">Good spots: a photo on your phone, a note in your desk drawer, or your password manager.</p>
         <label class="switch" style="margin-top:6px">I saved my recovery key <input type="checkbox" class="tg" id="wsaved"></label><button class="btn primary wgo" data-w="saved" disabled>Continue</button>`,
-      passcode:`<div class="wic">🔒</div><h2>Add a passcode? <span class="pill">optional</span></h2><p>A 4-digit code that hides your class if someone picks up your phone or iPad. It asks again after 5 minutes away.</p>
+      passcode:`<div class="wic">🔒</div><h2>Add a passcode? <span class="pill">optional</span></h2><p>A 4-digit code that hides your class if someone picks up your phone or iPad. You can pick when it asks (every time, or after 1 minute to 1 hour) in Settings → Privacy.</p>
         <button class="btn primary wgo" data-w="pin">Set a passcode</button><button class="btn ghost" data-w="skippin" style="width:100%;margin-top:6px">Skip for now</button>`,
       done:`<div class="wic">🎉</div><h2>You're all set!</h2><p>Your class is encrypted and syncing. On a new device, sign in with Google and type your password once.</p><button class="btn primary wgo" data-w="finish">Start grading 💗</button>`};
     this.el.innerHTML=`<div class="wcard" data-step="${step}">${dots}${V[step]}${later}</div>`;
@@ -1492,8 +1497,13 @@ setInterval(()=>Setup.check(),700);
 /* ---------------- boot ---------------- */
 applyTheme();render();Sync.init();
 if(state.settings.lockHash)lockScreen();
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(state.settings.lockHash&&Date.now()-(window._hiddenAt||Date.now())>5*60e3)lockScreen()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)window._hiddenAt=Date.now()});
+// passcode timing: time away from the app (backgrounded) + idle time while open
+['pointerdown','keydown','touchstart','wheel'].forEach(t=>addEventListener(t,()=>{if(!$('.lock'))lastActive=Date.now()},{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(!state.settings.lockHash)return;const m=lockAfter();
+  if(document.hidden){window._hiddenAt=Date.now();if(m===0)lockScreen();return} // lock right away so the app switcher shows the lock
+  if(m>0&&Date.now()-(window._hiddenAt||Date.now())>=m*60e3)lockScreen();lastActive=Date.now()});
+setInterval(()=>{const m=lockAfter();if(state.settings.lockHash&&m>0&&!document.hidden&&Date.now()-lastActive>=m*60e3)lockScreen()},10e3);
+document.addEventListener('change',e=>{if(e.target.id==='lockAfter'){state.settings.lockAfter=+e.target.value;lastActive=Date.now();save();render();toast('Got it 🔒')}});
 window.addEventListener('resize',()=>{if(UI.view==='book')after.book()});
 </script>
 </body>
