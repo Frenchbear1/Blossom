@@ -267,12 +267,13 @@ th.drop-a{box-shadow:inset 4px 0 0 var(--accent)!important}th.drop-b{box-shadow:
 .clean-icons .empty .big .lci{color:var(--accent);font-size:44px}
 .clean-icons .brand .logo .lci{color:#fff}
 /* score chips: a soft light backdrop behind the number that fades into the colored pill, so ink colors stay readable */
-.spill{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 10px;color:var(--text)}
-.spill .sv{display:inline-flex;align-items:baseline;gap:1px;padding:2px 9px 2px 14px;border-radius:999px;font-weight:800;
-  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--surface) 92%,transparent) 12px)}
-.spill .sp{color:var(--muted);font-weight:700}
-.grid td.cell .gv{display:inline-block;min-width:2em;padding:2px 8px;border-radius:10px;line-height:1.35}
-.grid td.cell.g .gv,.grid td.cell.m .gv,.grid td.cell.l .gv{background:radial-gradient(closest-side,color-mix(in srgb,var(--surface) 90%,transparent) 55%,color-mix(in srgb,var(--surface) 0%,transparent))}
+.spill{display:inline-flex;align-items:center;gap:7px;padding:3px 3px 3px 10px;color:var(--text);background:var(--bc)}
+.spill .sv{display:inline-flex;align-items:baseline;gap:1px;padding:1px 9px;border-radius:999px;font-weight:800;color:#3a2a32;
+  background:color-mix(in srgb,var(--bc) 30%,#fff);box-shadow:0 1px 2px rgba(0,0,0,.12),inset 0 0 0 1px color-mix(in srgb,var(--bc) 55%,#fff)}
+.spill .sp{color:#7d6672;font-weight:700}
+.grid td.cell .gv{display:inline-block;min-width:2em;padding:1px 8px;border-radius:10px;line-height:1.4}
+.grid td.cell.g .gv{--bc:var(--good)}.grid td.cell.m .gv{--bc:var(--mid)}.grid td.cell.l .gv{--bc:var(--low)}
+.grid td.cell.g .gv,.grid td.cell.m .gv,.grid td.cell.l .gv{background:color-mix(in srgb,var(--bc) 30%,#fff);box-shadow:0 1px 2px rgba(0,0,0,.1),inset 0 0 0 1px color-mix(in srgb,var(--bc) 55%,#fff)}
 /* ---------- books ---------- */
 .books{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .book{position:relative;cursor:pointer;overflow:hidden;padding:0;isolation:isolate;transition:transform .3s var(--ease),box-shadow .3s;animation:pop .45s var(--ease) both}
@@ -1094,7 +1095,7 @@ views.records=()=>{
     body=!st.length?`<div class="card empty"><div class="big">📈</div><h3>No students yet</h3></div>`:`${picker('recSid','id',st.map(x=>({v:x.id,l:esc(x.first),t:fullName(x)})),sid,{label:'Student',style:'margin-bottom:14px'})}
     <div class="card"><div class="row">${avatar(s)}<div class="grow"><h3 style="margin:0">${esc(fullName(s))}</h3><div class="muted small">${s.parent?`Grown-up: ${esc(s.parent)} `:''}${s.email?`· ${esc(s.email)}`:''}</div></div><button class="btn sm soft" data-action="aiOpen" data-id="parent">✨ Parent note</button></div></div>
     ${state.trimesters.map(t=>{const bs=books.filter(b=>b.triId===t.id&&b.assessments.length);if(!bs.length)return'';return`<div class="card"><h3 style="color:${t.color}">✎ ${esc(t.name)}</h3>${bs.map(b=>`<div style="margin-bottom:10px"><div class="row"><b class="grow">${b.icon} ${esc(b.subject)}</b><span class="pill">${pct(studentAvg(b,sid))}</span></div>
-      <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill spill" style="background:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'})">${esc(a.title)}<span class="sv"><b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`<span class="sp">/${a.points}</span>`:''}</span></span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
+      <div class="row wrap" style="gap:6px;margin-top:6px">${b.assessments.map(a=>{const v=getGrade(a.id,sid);const f=scoreOf(v,a.points);return`<span class="pill spill" style="--bc:var(--${({g:'good',m:'mid',l:'low'})[band(f)]||'surface2'})">${esc(a.title)}<span class="sv"><b style="color:${t.color}">${esc(v)||'—'}</b>${a.points?`<span class="sp">/${a.points}</span>`:''}</span></span>`}).join('')}</div></div>`).join('')}</div>`}).join('')}
     <div class="card"><h3>Notes</h3>${state.notes.filter(n=>n.sid===sid).sort((a,b)=>b.t-a.t).map(n=>`<div class="list-row"><div><b>${esc(n.tag)}</b> <span class="muted small">${fmtLong(n.t)}</span><div>${esc(n.text)}</div></div></div>`).join('')||'<div class="muted">No notes yet — add them from the student card.</div>'}</div>`}
   if(tab==='assess'){body=books.map(b=>`<div class="card"><h3>${b.icon} ${esc(b.subject)} <span class="small" style="color:${tri(b.triId).color}">✎ ${esc(tri(b.triId).name)}</span></h3>${b.assessments.length?b.assessments.map(a=>{const c=colStats(a);const bd=band(c.avg);return`<div class="list-row"><div class="grow" style="min-width:0"><b>${esc(a.title)}</b><div class="muted small">${[fmtDate(a.date),a.points!==''&&a.points!=null?a.points+' pts':'',`${c.graded}/${c.total} graded`,c.min!=null?`low ${pct(c.min)} · high ${pct(c.max)}`:''].filter(Boolean).join(' · ')}</div></div><span class="pill" style="font-size:.9em;${bd?`background:var(--${({g:'good',m:'mid',l:'low'})[bd]});color:var(--text)`:''}">${pct(c.avg)}</span></div>`}).join(''):'<div class="muted">No assessments yet.</div>'}</div>`).join('')||`<div class="card empty"><div class="big">📝</div><h3>No gradebooks yet</h3></div>`}
   if(tab==='history'){const q=(UI.histQ||'').toLowerCase();const items=state.log.filter(l=>!q||l.text.toLowerCase().includes(q)).slice(0,400);let last='';
