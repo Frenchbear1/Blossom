@@ -64,3 +64,10 @@ In the app: **Settings → Sync across devices → Turn on encryption**.
 - Each device asks for the password once, then stays unlocked. Forgot the password? Use the recovery key, then set a new password. Devices that are already unlocked keep working.
 - She is only locked out for good if she loses the password **and** the recovery key **and** every unlocked device **and** every backup.
 - Backups can also be downloaded encrypted (Settings → Backup).
+
+## Student photos
+Photos are stored **only on each device** (full size, in the browser's local storage), never uploaded to Google.
+To copy them to another device: open Blossom on both (same Wi-Fi, signed in to the same Google account) →
+**Settings → Student photos → Send photos to another device** → pick the device → tap **Accept** on the other one.
+The photos go straight between the two devices over the local network (WebRTC with no relay servers). Google is only used
+for the two devices to say hello. Backups include small copies of the photos.

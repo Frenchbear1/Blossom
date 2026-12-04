@@ -169,6 +169,15 @@ label.f,.grid2>*,.grid3>*{min-width:0}
 .pick-mobile.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
 
 @media (max-width:820px){.books.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.book.cmp{padding:11px}.book.cmp .bub{width:34px;height:34px;font-size:19px}.books.small{grid-template-columns:repeat(3,minmax(0,1fr))}.pick-mobile.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}}
+.dh{touch-action:none!important;cursor:grab;color:var(--muted);font-size:20px;line-height:1;padding:8px 6px;margin:-8px -2px;user-select:none;-webkit-user-select:none;display:inline-grid;place-items:center;flex:none;border-radius:10px}
+.dh:hover{color:var(--accent);background:var(--surface2)}.chip .dh{font-size:15px;padding:2px 3px;margin:-2px -2px -2px -4px}.dh:active{cursor:grabbing}
+.book>.dh.corner{position:absolute;top:8px;right:8px;margin:0;z-index:2;background:color-mix(in srgb,var(--surface) 80%,transparent)}
+.drag-ghost{opacity:.95;transform:scale(1.04) rotate(-1.2deg);box-shadow:0 22px 44px -14px rgba(60,20,40,.45)!important;transition:none!important;animation:none!important}
+.drag-src{opacity:.3;transition:opacity .15s}
+th.drop-a{box-shadow:inset 4px 0 0 var(--accent)!important}th.drop-b{box-shadow:inset -4px 0 0 var(--accent)!important}
+.grid th.col{position:relative}.grid th.col .dh{position:absolute;top:2px;left:2px;margin:0;padding:2px 4px;font-size:15px;opacity:.55}.grid th.col:hover .dh{opacity:1}
+@media (pointer:coarse){.qrow{grid-template-columns:1fr!important}}
+.show-touch{display:none}@media (pointer:coarse){.show-touch{display:block}.arrows{display:none!important}.grid th.col .dh{opacity:.8}}
 .show-m{display:none}
 .menu-btn{justify-content:flex-start;white-space:normal;text-align:left;line-height:1.25}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -288,10 +297,13 @@ table.grid{border-collapse:separate;border-spacing:0}
 .grid td.cell.x{color:var(--muted);font-style:italic}
 .grid td.cell.flash{animation:flash .5s var(--ease)}
 @keyframes flash{30%{transform:scale(1.08)}}
-.grid td.cell input{width:100%;height:100%;border:0;outline:none;text-align:center;font-weight:800;font-size:16px;background:var(--surface);box-shadow:inset 0 0 0 2.5px var(--accent);border-radius:4px}
+.grid td.cell input{width:100%;min-width:0;box-sizing:border-box;height:100%;border:0;outline:none;text-align:center;font-weight:800;font-size:16px;background:var(--surface);box-shadow:inset 0 0 0 2.5px var(--accent);border-radius:4px}
 .grid td.avg,.grid th.avgh{min-width:70px;text-align:center;font-weight:800;background:var(--surface2);position:sticky;right:0;z-index:1}
 .grid th.avgh{z-index:3}
-.grid thead.floating tr:last-child th{box-shadow:0 6px 10px -8px rgba(60,20,40,.35)}
+.fxhead{position:fixed;top:var(--safe-t);z-index:30;visibility:hidden;pointer-events:none;box-shadow:0 8px 14px -10px rgba(60,20,40,.4);border-radius:0 0 12px 12px;overflow:hidden}
+.fxhead.on{visibility:visible;pointer-events:auto}
+.fxhead .fxin{overflow:hidden}
+.fxhead .grid th{position:static}.fxhead .grid th.sc{position:sticky;left:0}
 .grid tfoot td,.grid tfoot th{background:var(--surface2);font-weight:800;text-align:center;height:38px;font-size:.88em;color:var(--muted)}
 .grid tfoot .sc{text-align:right;padding-right:12px;background:var(--surface2)}
 .grid tr:hover .sc{background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
@@ -534,9 +546,34 @@ function setGrade(aid,sid,v,{silent}={}){
   save();return true;
 }
 
+/* ---------------- photos: kept ONLY on this device (IndexedDB), never uploaded ---------------- */
+const Photos={db:null,thumbs:{},_open:null,
+  open(){return this._open||(this._open=new Promise((res,rej)=>{const r=indexedDB.open('blossom-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)}))},
+  async op(mode,f){await this.open();return new Promise((res,rej)=>{const t=this.db.transaction('p',mode),r=f(t.objectStore('p'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('Photo storage error'))})},
+  async put(sid,blob){blob=await normalizeImage(blob);const thumb=await makeThumb(blob);await this.op('readwrite',st=>st.put({blob,thumb,type:blob.type,t:Date.now()},sid));this.thumbs[sid]=thumb},
+  get(sid){return this.op('readonly',st=>st.get(sid))},
+  async del(sid){await this.op('readwrite',st=>st.delete(sid));delete this.thumbs[sid]},
+  async clear(){await this.op('readwrite',st=>st.clear());this.thumbs={}},
+  async all(){const[keys,vals]=await Promise.all([this.op('readonly',st=>st.getAllKeys()),this.op('readonly',st=>st.getAll())]);return keys.map((k,i)=>({sid:k,...vals[i]}))},
+  async load(){try{const a=await this.all();this.thumbs={};a.forEach(r=>{if(r.thumb)this.thumbs[r.sid]=r.thumb})}catch(e){console.warn(e)}},
+  count(){return Object.keys(this.thumbs).length},
+  // old versions kept small photos inside the class data; move them here
+  async migrate(o){let n=0;for(const st of o.students||[]){if(typeof st.photo==='string'&&st.photo.startsWith('data:')){try{await this.put(st.id,dataURLtoBlob(st.photo));n++}catch{}}delete st.photo}
+    if(o._photos){for(const id in o._photos){try{await this.put(id,dataURLtoBlob(o._photos[id]));n++}catch{}}delete o._photos}return n}};
+function dataURLtoBlob(u){const[h,b]=u.split(',');const m=h.match(/data:([^;]+)/)?.[1]||'image/jpeg';const bin=atob(b);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m})}
+async function decodeImage(blob){
+  if(window.createImageBitmap){try{return await createImageBitmap(blob)}catch{}}
+  return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(blob);img.onload=()=>{res(img);setTimeout(()=>URL.revokeObjectURL(u),1000)};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('This device can’t open that kind of picture. Try a JPG or PNG.'))};img.src=u})}
+// iPhone HEIC photos are converted to JPG so every device can show them; other pictures are kept exactly as they are
+async function normalizeImage(blob){if(!/hei[cf]/i.test(blob.type||''))return blob;const im=await decodeImage(blob);const W=im.width,H=im.height,k=Math.min(1,2400/Math.max(W,H));
+  const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(b=>r(b||blob),'image/jpeg',.9))}
+async function makeThumb(blob,size=320){const im=await decodeImage(blob);const c=document.createElement('canvas');c.width=c.height=size;const m=Math.min(im.width,im.height);
+  c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);return c.toDataURL('image/jpeg',.85)}
+const fmtBytes=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+
 /* ---------------- avatar ---------------- */
 function avatar(s,cls=''){if(!s)return'';const ini=((s.first||'?')[0]+((s.last||'')[0]||'')).toUpperCase();
-  return s.photo?`<span class="avatar ${cls}" style="background-image:url('${s.photo}')"></span>`:`<span class="avatar ${cls}" style="background:${PASTELS[hashStr(s.id)%PASTELS.length]}">${esc(ini)}</span>`}
+  const ph=Photos.thumbs[s.id];return ph?`<span class="avatar ${cls}" style="background-image:url('${ph}')"></span>`:`<span class="avatar ${cls}" style="background:${PASTELS[hashStr(s.id)%PASTELS.length]}">${esc(ini)}</span>`}
 
 /* ---------------- theme apply ---------------- */
 function applyTheme(){
@@ -618,15 +655,39 @@ function renderShell(){
   const moreOn=['theme','ai','settings'].includes(cur);
   $('#bottom').innerHTML=MOBILE_NAV.map(([v,i,l])=>`<button class="nav-btn ${(cur===v||(v==='more'&&moreOn))?'on':''}" data-go="${v}"><span class="ico">${i}</span>${l}</button>`).join('');
 }
-function render(){
+function render(){$('#fxHead')?.remove();
   renderShell();const v=views[UI.view]?UI.view:'books';
   $('#main').innerHTML=`<div class="view">${views[v]()}</div>`;after[v]?.();
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('.dh')||Date.now()-(window._dragEnd||0)<250){e.stopPropagation();return}
   const g=e.target.closest('[data-go]');if(g){const v=g.dataset.go;if(v==='more')return moreMenu();go(v);return}
   const a=e.target.closest('[data-action]');if(a&&actions[a.dataset.action]){actions[a.dataset.action](a.dataset,a,e)}
 });
 function moreMenu(){openSheet('More',`<div style="display:grid;gap:8px">${NAV.slice(4).map(([v,i,l])=>`<button class="btn soft" style="justify-content:flex-start;font-size:17px;padding:16px" data-go="${v}" data-close>${i}&nbsp; ${l}</button>`).join('')}</div><div>${Sync.pill()}</div>${Install.installed()?'':'<button class="btn soft" data-action="install" data-close style="width:100%">📲 Install as an app</button>'}`)}
+
+/* drag to reorder — grab the ⠿ handle (finger or mouse). live: items move as you drag; otherwise a line shows where it lands. */
+function sortable(box,itemSel,onDone,{live=true,axis='y'}={}){if(!box)return;
+  box.addEventListener('pointerdown',e=>{const h=e.target.closest('.dh');if(!h||!box.contains(h)||e.button>0)return;const it=h.closest(itemSel);if(!it||!box.contains(it))return;
+    e.preventDefault();e.stopPropagation();const all=()=>[...box.querySelectorAll(itemSel)];const from=all().indexOf(it);
+    const r=it.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;const g=it.cloneNode(true);g.classList.add('drag-ghost');g.removeAttribute('id');
+    Object.assign(g.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:0,zIndex:400,pointerEvents:'none',listStyle:'none'});
+    if(it.tagName==='TH'){g.style.display='grid';g.style.placeItems='center';g.style.background='var(--surface2)';g.style.borderRadius='10px'}
+    document.body.append(g);it.classList.add('drag-src');navigator.vibrate?.(8);const pid=e.pointerId;
+    let to=from,mark=null,raf=0,last=e;
+    const clearMark=()=>{mark?.classList.remove('drop-a','drop-b');mark=null};
+    const step=()=>{raf=0;const ev=last;g.style.left=(axis==='y'&&live&&it.tagName!=='TH'?r.left:ev.clientX-ox)+'px';g.style.top=(axis==='x'?r.top:ev.clientY-oy)+'px';
+      if(ev.clientY<70)scrollBy(0,-14);else if(ev.clientY>innerHeight-110)scrollBy(0,14);
+      const over=document.elementFromPoint(ev.clientX,ev.clientY)?.closest(itemSel);if(!over||!box.contains(over)){return}
+      const items=all(),oi=items.indexOf(over),orr=over.getBoundingClientRect();const after=axis==='x'?ev.clientX>orr.left+orr.width/2:(ev.clientY>orr.top+orr.height/2||(over.offsetTop===it.offsetTop&&ev.clientX>orr.left+orr.width/2));
+      if(live){if(over===it)return;over.parentNode.insertBefore(it,after?over.nextSibling:over);to=all().indexOf(it)}
+      else{clearMark();if(over!==it){mark=over;over.classList.add(after?'drop-b':'drop-a');to=oi+(after?1:0);if(to>from)to--}else to=from}};
+    const move=ev=>{if(ev.pointerId!==pid)return;ev.preventDefault();last=ev;if(!raf)raf=requestAnimationFrame(step)};
+    const up=ev=>{if(ev.pointerId!==pid)return;cancelAnimationFrame(raf);removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(raf===0&&last!==e)step();
+      g.remove();it.classList.remove('drag-src');clearMark();window._dragEnd=Date.now();if(to!==from)onDone(from,to,all())};
+    addEventListener('pointermove',move,{passive:false});addEventListener('pointerup',up);addEventListener('pointercancel',up)})}
+const moveItem=(a,from,to)=>{const[x]=a.splice(from,1);a.splice(to,0,x);return a};
+const DH=(cls='')=>`<span class="dh ${cls}" title="Drag to reorder" aria-label="Drag to reorder">⠿</span>`;
 
 /* collapsible card; remembers open/closed per device */
 function fold(key,title,body,{open=false,sum='',cls='card'}={}){const o=(UI.folds&&key in UI.folds)?UI.folds[key]:open;return`<details class="${cls} fold" data-fold="${key}" ${o?'open':''}><summary><span class="ft">${title}</span>${sum?`<span class="fsum">${sum}</span>`:''}</summary><div class="fbody">${body}</div></details>`}
@@ -705,7 +766,7 @@ function bookSheet(b){
 }
 actions.sample=()=>{
   const names=[['Ava','Martinez'],['Liam','Chen'],['Sophia','Johnson'],['Noah','Patel'],['Mia','Williams'],['Elijah','Brown'],['Harper','Garcia'],['Lucas','Davis'],['Amelia','Nguyen'],['Mateo','Lopez'],['Ella','Wilson'],['Leo','Anderson']];
-  names.forEach(([f,l])=>state.students.push({id:uid(),first:f,last:l,photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}}));
+  names.forEach(([f,l])=>state.students.push({id:uid(),first:f,last:l,parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}}));
   const b={id:uid(),subject:'Math',standard:'K.CC.A.1 Count to 100 by ones and by tens',icon:'🔢',color:'#ffc8dd',triId:state.activeTri,headerRows:DEFAULT_HROWS(),showAvg:true,showPhotos:true,showClassAvg:true,createdAt:Date.now(),
     assessments:[{id:uid(),title:'Count to 20',date:todayISO(),points:20,extra:{}},{id:uid(),title:'Count by 10s',date:todayISO(),points:10,extra:{}},{id:uid(),title:'Number ID 0–10',date:'',points:11,extra:{}}]};
   state.books.push(b);
@@ -720,7 +781,7 @@ views.book=()=>{
   const t=tri(b.triId),st=sortedStudents(),rows=b.headerRows.filter(r=>r.show!==false);
   const ink=t.color;
   if(!st.length)return bookTop(b)+`<div class="card empty"><div class="big">🧸</div><h3>No students yet</h3><p class="muted">Add your class and they'll show up down the side.</p><button class="btn primary" data-action="bulkAdd">Add students</button></div>`;
-  const head=rows.map((r,ri)=>`<tr class="r-${r.id}"><th class="sc">${esc(r.label)}</th>${b.assessments.map(a=>`<th class="col" data-action="editCol" data-id="${a.id}">${r.id==='title'?`<span class="t">${esc(a.title||'Untitled')}</span>`:esc(hrowVal(a,r))}</th>`).join('')}${ri===0?`<th class="addc" rowspan="${rows.length}" data-action="addCol" title="Add assessment">＋</th>${b.showAvg?`<th class="avgh" rowspan="${rows.length}">Avg</th>`:''}`:''}</tr>`).join('');
+  const head=rows.map((r,ri)=>`<tr class="r-${r.id}"><th class="sc">${esc(r.label)}</th>${b.assessments.map(a=>`<th class="col" data-action="editCol" data-id="${a.id}">${r.id==='title'?`${DH()}<span class="t">${esc(a.title||'Untitled')}</span>`:esc(hrowVal(a,r))}</th>`).join('')}${ri===0?`<th class="addc" rowspan="${rows.length}" data-action="addCol" title="Add assessment">＋</th>${b.showAvg?`<th class="avgh" rowspan="${rows.length}">Avg</th>`:''}`:''}</tr>`).join('');
   const body=st.map(s=>{const av=studentAvg(b,s.id);return`<tr data-sid="${s.id}"><th class="sc" data-action="student" data-id="${s.id}"><div class="nm">${b.showPhotos?avatar(s):''}<div>${esc(fullName(s))}</div></div></th>${b.assessments.map(a=>cellHTML(a,s.id,ink)).join('')}<td></td>${b.showAvg?`<td class="avg ${state.settings.colorCode?'':''}">${pct(av)}</td>`:''}</tr>`}).join('');
   const foot=b.showClassAvg?`<tfoot><tr><th class="sc">Class average</th>${b.assessments.map(a=>`<td data-cavg="${a.id}">${pct(colStats(a).avg)}</td>`).join('')}<td></td>${b.showAvg?'<td></td>':''}</tr></tfoot>`:'';
   return bookTop(b)+(b.assessments.length?'':`<div class="card" style="margin-bottom:12px"><div class="row wrap"><span style="font-size:28px">📝</span><div class="grow"><b>Add your first assessment</b><div class="muted small">Each assessment is a column. Tap a box to type a grade.</div></div><button class="btn primary" data-action="addCol">＋ Add assessment</button></div></div>`)+
@@ -733,11 +794,20 @@ function bookTop(b){const t=tri(b.triId);return`<div class="top"><button class="
   <div class="toolbar"><button class="btn primary" data-action="addCol">＋ Assessment</button><button class="btn" data-action="quick" ${b.assessments.length?'':'disabled'}>⚡ Quick grade</button><button class="btn" data-action="printBook">🖨️ Print</button><button class="btn" data-action="customize">🎛️ Customize</button><button class="btn" data-action="bookMore">⋯</button><span class="grow"></span><button class="btn ghost" data-action="undo" title="Undo">↩️ Undo</button></div>`}
 after.book=()=>{
   const g=$('#grid');if(!g)return;
-  // the table grows with the page (no inner scroll box); its header rows follow you down as you scroll the page
-  const ths=$$('thead th',g);let raf=0;
-  const follow=()=>{raf=0;if(!g.isConnected){removeEventListener('scroll',onS);return}const r=g.getBoundingClientRect(),hh=g.tHead.offsetHeight,fh=g.tFoot?.offsetHeight||0;
-    const off=Math.max(0,Math.min(-r.top,r.height-hh-fh-(g.tBodies[0].rows[0]?.offsetHeight||0)));const t=off?`translateY(${off}px)`:'';ths.forEach(th=>th.style.transform=t);g.tHead.classList.toggle('floating',off>0)};
-  const onS=()=>{if(!raf)raf=requestAnimationFrame(follow)};addEventListener('scroll',onS,{passive:true});follow();
+  // the table grows with the page (no inner scroll box). A copy of its header rows is pinned to the top of the
+  // screen (position:fixed) once you scroll past them, so it never jiggles; sideways it follows the table.
+  { const b=book(UI.bookId);const tr=g.tHead.querySelector('tr.r-title')||g.tHead.rows[0];
+    sortable(tr,'th.col',(f,t)=>{moveItem(b.assessments,f,t);log(`Moved “${b.assessments[t].title}” in ${b.subject}`,'book');save();render()},{live:false,axis:'x'}) }
+  const wrap=g.parentElement;$('#fxHead')?.remove();const fx=document.createElement('div');fx.id='fxHead';fx.className='fxhead';
+  fx.innerHTML=`<div class="fxin"><table class="grid" style="table-layout:fixed">${g.tHead.outerHTML}</table></div>`;document.body.append(fx);const fin=$('.fxin',fx);
+  const size=()=>{if(!g.isConnected)return;const r=wrap.getBoundingClientRect();fx.style.left=r.left+'px';fx.style.width=wrap.clientWidth+'px';$('table',fx).style.width=g.offsetWidth+'px';
+    const src=g.tHead.rows,dst=$('thead',fx).rows;for(let i=0;i<src.length;i++){const sr=src[i].getBoundingClientRect().height;dst[i].style.height=sr+'px';
+      if(i===0)[...src[0].cells].forEach((th,j)=>{const w=th.getBoundingClientRect().width+'px',d=dst[0].cells[j];if(d)d.style.width=d.style.minWidth=d.style.maxWidth=w})}
+    fin.scrollLeft=wrap.scrollLeft;show()};
+  const show=()=>{if(!g.isConnected){fx.remove();removeEventListener('scroll',show);return}const r=g.getBoundingClientRect(),hh=g.tHead.offsetHeight;
+    fx.classList.toggle('on',r.top<0&&r.bottom>hh+60)};
+  wrap.addEventListener('scroll',()=>{fin.scrollLeft=wrap.scrollLeft},{passive:true});addEventListener('scroll',show,{passive:true});
+  after.sizeHead=size;requestAnimationFrame(size);document.fonts?.ready.then(size);
   g.addEventListener('click',e=>{const td=e.target.closest('td.cell');if(td)editCell(td)});
   g.addEventListener('keydown',e=>{const td=e.target.closest('td.cell');if(!td||e.target.tagName==='INPUT')return;
     const dir={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'left',ArrowRight:'right'}[e.key];if(dir){e.preventDefault();neighbor(td,dir)?.focus();return}
@@ -752,14 +822,15 @@ function neighbor(td,dir){const tr=td.parentElement,i=[...tr.children].indexOf(t
   const r=dir==='up'?tr.previousElementSibling:tr.nextElementSibling;const n=r?.children[i];return n?.classList.contains('cell')?n:null}
 function editCell(td,initial){
   if($('input',td))return;const{aid,sid}=td.dataset;const old=getGrade(aid,sid);
-  td.innerHTML=`<input value="${esc(initial??old)}" autocomplete="off" autocapitalize="off" enterkeyhint="next" aria-label="Grade">`;
+  const w=td.getBoundingClientRect().width;td.style.width=td.style.minWidth=td.style.maxWidth=w+'px';
+  td.innerHTML=`<input size="1" value="${esc(initial??old)}" autocomplete="off" autocapitalize="off" enterkeyhint="next" aria-label="Grade">`;
   const inp=$('input',td);inp.focus();if(initial==null)inp.select();else inp.setSelectionRange(99,99);
   let done=false;
   const commit=dir=>{if(done)return;done=true;const changed=setGrade(aid,sid,inp.value);paintCell(td,changed);if(dir){const n=neighbor(td,dir);n?editCell(n):td.focus()}};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit(e.shiftKey?'up':'down')}else if(e.key==='Tab'){e.preventDefault();commit(e.shiftKey?'left':'right')}else if(e.key==='Escape'){done=true;paintCell(td);td.focus()}});
   inp.addEventListener('blur',()=>commit(null));
 }
-function paintCell(td,flash){
+function paintCell(td,flash){td.style.width=td.style.minWidth=td.style.maxWidth='';
   const{aid,sid}=td.dataset;const b=state.books.find(b=>b.assessments.some(a=>a.id===aid));if(!b)return;const a=b.assessments.find(x=>x.id===aid);
   const v=getGrade(aid,sid),f=scoreOf(v,a.points);td.className=`cell ${state.settings.colorCode?band(f):''} ${isExcused(v)?'x':''}`;td.textContent=v;
   if(flash){td.classList.add('flash');setTimeout(()=>td.classList.remove('flash'),500)}
@@ -781,7 +852,8 @@ function colSheet(b,a){
     <div class="grid2"><label class="f"><span>Date</span><input class="in" type="date" name="date"></label><label class="f"><span>Points possible</span><input class="in" type="number" inputmode="decimal" name="points" placeholder="10"></label></div>
     ${custom.map(r=>`<label class="f"><span>${esc(r.label)}</span><input class="in" name="extra.${r.id}"></label>`).join('')}
     ${!isNew?`<div class="card" style="background:var(--surface2);border:0"><b>Fill blanks</b><div class="muted small">Put the same grade in every empty box for this column (great for “A” on a sick day or full points).</div><div class="row" style="margin-top:8px"><input class="in" id="fillv" placeholder="e.g. ✓ or ${esc(a.points||10)}" style="max-width:160px"><button class="btn sm" id="fill">Fill</button></div></div>
-    <div class="grid3" style="gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn sm" id="ml">◀ Move</button><button class="btn sm" id="mr">Move ▶</button><button class="btn sm" id="qg">⚡ Grade</button></div>`:''}`,
+    <div class="muted small show-touch">⠿ To move this column, drag the handle on its name in the gradebook.</div>
+    <div class="grid3 qrow" style="gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn sm arrows" id="ml">◀ Move</button><button class="btn sm arrows" id="mr">Move ▶</button><button class="btn sm" id="qg">⚡ Grade</button></div>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add column':'Save'}</button>`,
   onMount:s=>{bindForm(s,draft);setTimeout(()=>isNew&&$('[name=title]',s).focus(),350);
     $('#ok',s).onclick=()=>{draft.title=draft.title.trim()||'Untitled';if(isNew){b.assessments.push(draft);log(`Added “${draft.title}” to ${b.subject}`,'book')}else{Object.assign(a,draft);log(`Edited “${a.title}” in ${b.subject}`,'book')}save();closeSheet();render();
@@ -796,7 +868,7 @@ function colSheet(b,a){
 }
 actions.customize=()=>{
   const b=book(UI.bookId);
-  const rowsHTML=()=>b.headerRows.map((r,i)=>`<div class="list-row" data-i="${i}"><input class="in" value="${esc(r.label)}" data-lbl="${i}" style="max-width:220px"><span class="grow muted small hide-m">${r.builtin?'built-in':'custom row'}</span><input type="checkbox" class="tg" data-show="${i}" ${r.show!==false?'checked':''} title="Show"><button class="icon-btn" data-up="${i}">↑</button>${r.builtin?'':`<button class="icon-btn" data-rm="${i}">🗑</button>`}</div>`).join('');
+  const rowsHTML=()=>b.headerRows.map((r,i)=>`<div class="list-row" data-i="${i}"><input class="in" value="${esc(r.label)}" data-lbl="${i}" style="max-width:220px"><span class="grow muted small hide-m">${r.builtin?'built-in':'custom row'}</span><input type="checkbox" class="tg" data-show="${i}" ${r.show!==false?'checked':''} title="Show"><button class="icon-btn arrows" data-up="${i}">↑</button>${r.builtin?'':`<button class="icon-btn" data-rm="${i}">🗑</button>`}${DH()}</div>`).join('');
   openSheet('Customize this gradebook',`
     ${fold('cust-rows','Header rows',`<div class="muted small" style="margin-bottom:6px">These stack above each column — rename them, hide them, or add your own (like “Standard”, “Type”, or “Notes”).</div><div id="hr">${rowsHTML()}</div>
     <div class="row" style="margin-top:8px"><input class="in" id="newRow" placeholder="New row name"><button class="btn" id="addRow">＋ Add row</button></div>`,{sum:esc(b.headerRows.filter(r=>r.show!==false).map(r=>r.label).join(' · '))})}
@@ -814,6 +886,7 @@ actions.customize=()=>{
     const hr=$('#hr',s);const re=()=>{hr.innerHTML=rowsHTML();save();render()};
     hr.addEventListener('input',e=>{const i=e.target.dataset.lbl;if(i!=null){b.headerRows[i].label=e.target.value;save();render()}});
     hr.addEventListener('change',e=>{const i=e.target.dataset.show;if(i!=null){b.headerRows[i].show=e.target.checked;save();render()}});
+    sortable(hr,'.list-row',(f,t)=>{moveItem(b.headerRows,f,t);re()});
     hr.addEventListener('click',e=>{const u=e.target.dataset.up,r=e.target.dataset.rm;if(u!=null&&+u>0){const a=b.headerRows;[a[u-1],a[u]]=[a[u],a[u-1]];re()}if(r!=null){confirmSheet(`Delete the “${b.headerRows[r].label}” row? Anything typed in it is removed from every column.`,()=>{b.headerRows.splice(r,1);re()},'Delete',{keep:true})}});
     $('#addRow',s).onclick=()=>{const v=$('#newRow',s).value.trim();if(!v)return;b.headerRows.push({id:'r'+uid(),label:v,show:true});$('#newRow',s).value='';re()};
   }});
@@ -907,18 +980,20 @@ views.students=()=>{
   <div class="row wrap pick-chips" style="margin-bottom:14px"><span class="muted small" style="font-weight:700">Sort by</span>${picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true}).split('<label')[0]}
   <span class="muted small" style="font-weight:700">Show</span>${picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true}).split('<label')[0]}<span class="grow"></span>${viewSwitch('students')}</div>
   <div class="grid2 pick-mobile three">${'<label'+picker('sortBy','k',[{v:'first',l:'First name'},{v:'last',l:'Last name'},{v:'custom',l:'My order'}],state.settings.sortBy,{seg:true,label:'Sort by'}).split('<label').slice(1).join('<label')}${'<label'+picker('nameFmt','k',[{v:'first-last',l:'First Last'},{v:'last-first',l:'Last, First'}],state.settings.nameFormat,{seg:true,label:'Names'}).split('<label').slice(1).join('<label')}${viewSwitch('students')}</div>
-  ${st.length?studentList(st)
+  ${st.length?'<div id="stuList">'+studentList(st)+'</div><div class="muted small" style="margin-top:10px">⠿ Drag the handle to put students in your own order.</div>'
   :`<div class="card empty"><div class="big">🧸</div><h3>Your class list is empty</h3><p class="muted">Paste your whole list at once, or add students one by one with a photo.</p><button class="btn primary" data-action="bulkAdd">📋 Paste a list</button></div>`}
   ${inactive.length?`<div class="card" style="margin-top:16px"><h3>Moved away / inactive</h3>${inactive.map(s=>`<div class="list-row">${avatar(s)}<b class="grow">${esc(fullName(s))}</b><button class="btn sm" data-action="student" data-id="${s.id}">Open</button></div>`).join('')}</div>`:''}
   <style>.big-av{width:84px;height:84px;font-size:28px;margin:0 auto;border-width:3px}</style>`;
 };
 function studentList(st){const m=vmode('students');const cust=state.settings.sortBy==='custom';
   const pills=s=>state.books.filter(b=>!b.archived&&b.triId===state.activeTri).slice(0,3).map(b=>`<span class="pill" title="${esc(b.subject)}">${b.icon} ${pct(studentAvg(b,s.id))}</span>`).join('');
-  const mv=s=>cust?`<button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1" aria-label="Move up">${m==='list'?'↑':'◀'}</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1" aria-label="Move down">${m==='list'?'↓':'▶'}</button>`:'';
-  if(m==='list')return`<div class="card listc">${st.map(s=>`<div class="list-row lrow" data-action="student" data-id="${s.id}">${avatar(s)}<div class="mid"><b>${esc(fullName(s))}</b><div class="row wrap" style="gap:4px;margin-top:2px">${pills(s)}</div></div>${mv(s)}<span class="chev"></span></div>`).join('')}</div>`;
-  if(m==='compact')return`<div class="books small">${st.map((s,i)=>`<div class="card book sm" style="animation-delay:${i*20}ms" data-action="student" data-id="${s.id}">${avatar(s)}<b>${esc(s.first)}</b>${cust?`<div class="row" style="justify-content:center;gap:4px;margin-top:6px">${mv(s)}</div>`:''}</div>`).join('')}</div>`;
-  return`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
+  const mv=s=>cust?`<span class="arrows row" style="gap:4px"><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="-1" aria-label="Move up">${m==='list'?'↑':'◀'}</button><button class="icon-btn" data-action="mvStu" data-id="${s.id}" data-d="1" aria-label="Move down">${m==='list'?'↓':'▶'}</button></span>`:'';
+  if(m==='list')return`<div class="card listc">${st.map(s=>`<div class="list-row lrow" data-action="student" data-id="${s.id}">${avatar(s)}<div class="mid"><b>${esc(fullName(s))}</b><div class="row wrap" style="gap:4px;margin-top:2px">${pills(s)}</div></div>${mv(s)}${DH()}</div>`).join('')}</div>`;
+  if(m==='compact')return`<div class="books small">${st.map((s,i)=>`<div class="card book sm" style="animation-delay:${i*20}ms" data-action="student" data-id="${s.id}">${DH('corner')}${avatar(s)}<b>${esc(s.first)}</b>${cust?`<div class="row" style="justify-content:center;gap:4px;margin-top:6px">${mv(s)}</div>`:''}</div>`).join('')}</div>`;
+  return`<div class="books stu" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${st.map((s,i)=>`<div class="card book" style="animation-delay:${i*30}ms;text-align:center;padding:18px 12px" data-action="student" data-id="${s.id}">${DH('corner')}${avatar(s).replace('class="avatar ','class="avatar big-av ')}<h3 style="font-size:16px;margin-top:10px">${esc(fullName(s))}</h3>
     <div class="row wrap" style="justify-content:center;gap:4px;margin-top:6px">${pills(s)}</div>${cust?`<div class="row" style="justify-content:center;margin-top:8px">${mv(s)}</div>`:''}</div>`).join('')}</div>`}
+after.students=()=>sortable($('#stuList'),'[data-action=student][data-id]',(f,t,items)=>{const ids=items.map(x=>x.dataset.id);const pos=id=>{const k=ids.indexOf(id);return k<0?1e9:k};
+  state.students.sort((a,b)=>pos(a.id)-pos(b.id));const was=state.settings.sortBy;state.settings.sortBy='custom';save();render();if(was!=='custom')toast('Switched to “My order” ⠿')});
 actions.sortBy=d=>{state.settings.sortBy=d.k;save();render()};
 actions.nameFmt=d=>{state.settings.nameFormat=d.k;save();render()};
 actions.mvStu=(d,el,e)=>{e.stopPropagation();const a=state.students,i=a.findIndex(s=>s.id===d.id),j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render()};
@@ -928,13 +1003,13 @@ actions.bulkAdd=()=>openSheet('Paste your class list',`<div class="muted">One st
     lines.forEach(l=>{let f,la;if(l.includes(',')){[la,f]=l.split(',').map(x=>x.trim())}else{const p=l.split(/\s+/);f=p.shift();la=p.join(' ')}state.students.push({id:uid(),first:f||'',last:la||'',photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}})});
     log(`Added ${lines.length} students`,'student');save();closeSheet();render();toast(`Added ${lines.length} students 🧸`)}}});
 function studentSheet(s){
-  const isNew=!s;const d=s?JSON.parse(JSON.stringify(s)):{id:uid(),first:'',last:'',photo:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}};
+  const isNew=!s;let pend=null;const d=s?JSON.parse(JSON.stringify(s)):{id:uid(),first:'',last:'',parent:'',email:'',phone:'',birthday:'',tags:'',fields:{}};
   const notes=state.notes.filter(n=>n.sid===d.id).sort((a,b)=>b.t-a.t);
   const books=state.books.filter(b=>!b.archived);
   openSheet(isNew?'New student':fullName(s),`
     <div class="row"><div id="ph" style="cursor:pointer;position:relative">${avatar(d).replace('class="avatar ','class="avatar" style="width:84px;height:84px;font-size:28px" data-x="')}<span style="position:absolute;right:-2px;bottom:-2px;background:var(--accent);color:var(--on-accent);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px">📷</span></div>
       <div class="grow" style="display:grid;gap:8px"><input class="in" name="first" placeholder="First name"><input class="in" name="last" placeholder="Last name"></div></div>
-    ${d.photo?'<button class="btn sm ghost" id="rmph" style="justify-self:start">Remove photo</button>':''}
+    <div class="row" style="gap:6px;margin-top:-4px">${Photos.thumbs[d.id]?'<button class="btn sm ghost" id="rmph">Remove photo</button>':''}<span class="muted small" id="phnote">${Photos.thumbs[d.id]?'📱 Saved on this device only':'Tap the circle to add a photo'}</span></div>
     ${fold('stu-details','👪 Grown-up & details',`<div class="grid2"><label class="f"><span>Birthday</span><input class="in" type="date" name="birthday"></label><label class="f"><span>Tags</span><input class="in" name="tags" placeholder="e.g. reading group B"></label>
     <label class="f"><span>Grown-up's name</span><input class="in" name="parent"></label><label class="f"><span>Grown-up's phone</span><input class="in" type="tel" name="phone"></label></div>
     <label class="f" style="margin-top:12px"><span>Grown-up's email</span><input class="in" type="email" name="email"></label>`,{cls:'card inset',sum:esc(d.parent||(d.birthday?'🎂 '+fmtDate(d.birthday):'optional'))})}
@@ -945,17 +1020,21 @@ function studentSheet(s){
     <label class="switch">Moved away / inactive (keeps their grades, hides them) <input type="checkbox" class="tg" name="inactive"></label>`:''}`,
   {foot:`${!isNew?'<button class="btn danger" id="del">Delete</button><span class="grow"></span>':''}<button class="btn" data-close>Cancel</button><button class="btn primary" id="ok">${isNew?'Add student':'Save'}</button>`,
   onMount:sh=>{bindForm(sh,d);
-    $('#ph',sh).onclick=()=>pickPhoto(url=>{d.photo=url;$('#ph .avatar',sh).style.backgroundImage=`url('${url}')`;$('#ph .avatar',sh).textContent=''});
-    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>confirmSheet('Remove this photo? (It’s gone once you tap Save.)',()=>{d.photo='';const av=$('#ph .avatar',sh);av.style.backgroundImage='none';av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase()},'Remove',{keep:true,icon:'🖼️'}));
-    $('#ok',sh).onclick=()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
+    $('#ph',sh).onclick=()=>pickFile('image/*',async file=>{try{const th=await makeThumb(file);pend={blob:file};const av=$('#ph .avatar',sh);av.style.backgroundImage=`url('${th}')`;av.textContent='';$('#phnote',sh).textContent=`📷 ${file.name||'Photo'} · ${fmtBytes(file.size)} — tap Save`}catch(e){toast(e.message)}});
+    $('#rmph',sh)&&($('#rmph',sh).onclick=()=>confirmSheet('Remove this photo? (It’s gone once you tap Save.)',()=>{pend={remove:true};const av=$('#ph .avatar',sh);av.style.backgroundImage='none';av.style.background=PASTELS[hashStr(d.id)%PASTELS.length];av.textContent=((d.first||'?')[0]+((d.last||'')[0]||'')).toUpperCase()},'Remove',{keep:true,icon:'🖼️'}));
+    $('#ok',sh).onclick=async()=>{if(!d.first.trim()){$('[name=first]',sh).focus();return}d.first=d.first.trim();d.last=d.last.trim();
+      if(pend?.blob){const b=$('#ok',sh);b.disabled=true;b.textContent='Saving…';try{await Photos.put(d.id,pend.blob)}catch(e){toast(e.message);b.disabled=false;b.textContent='Save';return}}
+      if(pend?.remove)await Photos.del(d.id);
       if(isNew){state.students.push(d);log(`Added student ${fullName(d)}`,'student')}else{Object.assign(s,d);log(`Updated ${fullName(s)}`,'student')}save();closeSheet();render()};
     if(!isNew){
-      $('#del',sh).onclick=()=>confirmSheet(`Delete ${fullName(s)} and all their grades and notes? (Tip: “Moved away” keeps their records.)`,()=>{state.students=state.students.filter(x=>x!==s);Object.keys(state.grades).forEach(k=>k.endsWith('|'+s.id)&&delete state.grades[k]);state.notes=state.notes.filter(n=>n.sid!==s.id);log(`Deleted student ${fullName(s)}`,'student');save();render()});
+      $('#del',sh).onclick=()=>confirmSheet(`Delete ${fullName(s)} and all their grades and notes? (Tip: “Moved away” keeps their records.)`,()=>{state.students=state.students.filter(x=>x!==s);Photos.del(s.id).catch(()=>{});Object.keys(state.grades).forEach(k=>k.endsWith('|'+s.id)&&delete state.grades[k]);state.notes=state.notes.filter(n=>n.sid!==s.id);log(`Deleted student ${fullName(s)}`,'student');save();render()});
       $('#nadd',sh).onclick=()=>{const t=$('#ntext',sh).value.trim();if(!t)return;state.notes.push({id:uid(),sid:s.id,t:Date.now(),tag:$('#ntag',sh).value,text:t});log(`Note for ${fullName(s)}: ${t.slice(0,60)}`,'note');save();studentSheet(s)};
       $('#nlist',sh).onclick=e=>{const id=e.target.closest('[data-rmn]')?.dataset.rmn;if(!id)return;confirmSheet('Delete this note?',()=>{state.notes=state.notes.filter(n=>n.id!==id);save();studentSheet(s)},'Delete',{keep:true})};
     }}});
 }
-function pickPhoto(cb){const f=$('#filePick');f.value='';f.onchange=async()=>{const file=f.files[0];if(!file)return;cb(await shrinkImage(file,240));};f.click()}
+function pickFile(accept,cb){$$('input.picker').forEach(x=>x.remove());const i=document.createElement('input');i.type='file';i.accept=accept;i.className='picker';
+  i.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(i);window._picking=Date.now();
+  const done=()=>{window._picking=0;const f=i.files&&i.files[0];setTimeout(()=>i.remove(),0);if(f)cb(f)};i.addEventListener('change',done);i.addEventListener('cancel',()=>{window._picking=0;i.remove()});i.click()}
 function shrinkImage(file,size){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');const m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,size,size);res(c.toDataURL('image/jpeg',.8));URL.revokeObjectURL(img.src)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 
 /* ---------- Records ---------- */
@@ -1025,7 +1104,7 @@ function printLayout(p){
     // body rows
     for(let k=0;k<rowsHere;k++){const idx=rp*rpp+k;const yy=bodyY+k*rowH;const s=studs[idx];let nx=tableX;
       if(p.numbers){text(idx+1,tableX,yy,22,rowH,{size:Math.min(fs-2,rowH*.45),color:C.muted,align:'center',pad:1});nx+=20}
-      if(s&&p.photos&&s.photo&&rowH>=16){const ph=Math.min(rowH-5,26);it.push({t:'img',src:s.photo,x:nx+2,y:yy+(rowH-ph)/2,w:ph,h:ph});nx+=ph+6}
+      if(s&&p.photos&&Photos.thumbs[s.id]&&rowH>=16){const ph=Math.min(rowH-5,26);it.push({t:'img',src:Photos.thumbs[s.id],x:nx+2,y:yy+(rowH-ph)/2,w:ph,h:ph});nx+=ph+6}
       if(s)text(fullName(s),nx,yy,tableX+nameW-nx,rowH,{align:'left',bold:true,pad:4,size:Math.min(fs+1,rowH*.55)});
       if(s&&p.fillGrades)for(let c=0;c<cpp;c++){const a=as[cp*cpp+c];if(!a)continue;const v=getGrade(a.id,s.id);text(v,tableX+nameW+c*colW,yy,colW,rowH,{bold:true,size:Math.min(fs+2,rowH*.6),color:p.inkGrades?t.color:C.text})}}
     // grid lines
@@ -1259,8 +1338,12 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.p
     ${state.trimesters.map((t,i)=>`<div class="list-row"><input type="color" value="${t.color}" data-tc="${i}"><input class="in" value="${esc(t.name)}" data-tn="${i}" style="max-width:220px"><span class="grow"></span><button class="chip ${state.activeTri===t.id?'on':''}" data-action="activeTri" data-id="${t.id}">${state.activeTri===t.id?'✓<span class="hide-m"> Current</span><span class="show-m"> Now</span>':'<span class="hide-m">Make current</span><span class="show-m">Use</span>'}</button>${state.trimesters.length>1?`<button class="icon-btn" data-action="rmTri" data-i="${i}" aria-label="Delete">🗑</button>`:''}</div>`).join('')}
     <button class="btn sm" data-action="addTri" style="margin-top:8px">＋ Add a grading period</button>`,{sum:`<span class="dot" style="background:${tri(state.activeTri).color}"></span> ${esc(tri(state.activeTri).name)}`})}
   ${fold('set-quick','⚡ Quick grade buttons',`<div class="muted small" style="margin-bottom:10px">One-tap buttons in Quick grade. Number buttons 0 → points are added for you. Each button also gets a keyboard key (the little box — tap it to change it) that works in Quick grade and on a selected gradebook box.</div>
-    <div class="row wrap" id="qvChips" style="gap:8px">${quickKeys().list.map((o,i)=>`<span class="chip" style="cursor:default;gap:8px">${esc(o.v)}<button class="kbd kbtn" data-qk="${i}" title="Change keyboard key">${o.k?esc(o.k):'—'}</button><button class="qx" data-qx="${i}" aria-label="Remove ${esc(o.v)}">×</button></span>`).join('')||'<span class="muted small">No buttons yet</span>'}</div>
+    <div class="row wrap" id="qvChips" style="gap:8px">${quickKeys().list.map((o,i)=>`<span class="chip" data-i="${i}" style="cursor:default;gap:6px">${DH()}${esc(o.v)}<button class="kbd kbtn" data-qk="${i}" title="Change keyboard key">${o.k?esc(o.k):'—'}</button><button class="qx" data-qx="${i}" aria-label="Remove ${esc(o.v)}">×</button></span>`).join('')||'<span class="muted small">No buttons yet</span>'}</div>
     <div class="row" style="margin-top:12px"><input class="in" id="qvNew" placeholder="Add one: M, 4, ★, Absent…" maxlength="12" autocomplete="off"><button class="btn" id="qvAdd">＋ Add</button></div>`,{sum:esc(state.settings.quickValues.join(' '))||'none'})}
+  ${fold('set-photos','📷 Student photos',`<div class="muted small" style="margin-bottom:10px">Photos are saved full-size on this device only. They're never uploaded to Google. To copy them to your other devices, open Blossom on both (same Wi-Fi, same Google account) and send them straight across.</div>
+    <div class="row wrap" style="gap:8px"><button class="btn primary" data-action="sendPhotos" ${Sync.user&&Photos.count()?'':'disabled'}>📤 Send photos to another device</button></div>
+    ${Sync.user?'':'<div class="muted small" style="margin-top:8px">Sign in with Google (below) on both devices to send photos.</div>'}
+    <label class="f" style="margin-top:12px"><span>This device's name (what your other devices see)</span><input class="in" id="devName" value="${esc(Peer.name())}" maxlength="30"></label>`,{sum:`${Photos.count()} on this device`})}
   ${Install.installed()?'':fold('set-install','📲 Install as an app',`<div class="muted small" style="margin-bottom:8px">Puts Blossom on your home screen or desktop with its own icon. It opens full screen and works offline.</div><button class="btn primary" data-action="install">📲 Install Blossom</button>`,{open:true})}
   ${fold('set-sync','☁️ Sync across devices',Sync.panel(),{open:true,sum:Sync.user?'On':'Off'})}
   ${fold('set-priv','🔒 Privacy',`<div class="muted small" style="margin-bottom:8px">Your class lives on this device (and in your own private Google-linked storage if you turn on sync). Add a passcode so nobody can peek.</div>
@@ -1270,10 +1353,11 @@ views.settings=()=>{const arch=state.books.filter(b=>b.archived);const P=state.p
   ${fold('set-backup','💾 Backup',`<div class="row wrap"><button class="btn" data-action="backup">⬇️ Download backup</button><button class="btn" data-action="restore">📥 Restore</button></div>`)}
   ${arch.length?fold('set-arch','🗃️ Archived gradebooks',arch.map(b=>`<div class="list-row">${b.icon} <b class="grow">${esc(b.subject)}</b><button class="btn sm" data-action="unarch" data-id="${b.id}">Bring back</button></div>`).join(''),{sum:String(arch.length)}):''}
   ${fold('set-reset','🧹 Start fresh',`<button class="btn danger" data-action="reset">Erase everything on this device</button>`)}`};
-after.settings=()=>{bindForm($('#prof'),state.profile,()=>save());$$('.fold').forEach(f=>f.style.marginTop='');
+after.settings=()=>{const dn=$('#devName');if(dn)dn.oninput=()=>{localStorage.setItem('blossom.devName',dn.value.trim()||autoDevName());Peer.beat()};bindForm($('#prof'),state.profile,()=>save());$$('.fold').forEach(f=>f.style.marginTop='');
   $$('[data-tc]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tc].color=el.value;save()});$$('[data-tn]').forEach(el=>el.oninput=()=>{state.trimesters[el.dataset.tn].name=el.value;save()});
   const qvAdd=()=>{const i=$('#qvNew'),v=i.value.trim();if(!v)return;if(state.settings.quickValues.includes(v)){toast('Already there');return}state.settings.quickValues.push(v);save();render();setTimeout(()=>$('#qvNew')?.focus(),50)};
   $('#qvAdd').onclick=qvAdd;$('#qvNew').onkeydown=e=>{if(e.key==='Enter')qvAdd()};
+  sortable($('#qvChips'),'.chip[data-i]',(f,t)=>{moveItem(state.settings.quickValues,f,t);save();render()},{axis:'xy'});
   $('#qvChips').onclick=e=>{const kb=e.target.closest('[data-qk]');if(kb)return pickKeySheet(state.settings.quickValues[+kb.dataset.qk]);const b=e.target.closest('[data-qx]');if(!b)return;const v=state.settings.quickValues[+b.dataset.qx];confirmSheet(`Remove the “${v}” button?`,()=>{state.settings.quickValues.splice(+b.dataset.qx,1);save();render()},'Remove',{keep:true})};
   Sync.mount?.()};
 actions.activeTri=d=>{state.activeTri=d.id;save();render();toast(`${tri(d.id).name} is current — new pen color ✎`)};
@@ -1281,15 +1365,16 @@ actions.addTri=()=>{state.trimesters.push({id:'t'+uid(),name:`Period ${state.tri
 actions.rmTri=d=>{const t=state.trimesters[d.i];if(state.books.some(b=>b.triId===t.id))return toast('Move or delete its gradebooks first');confirmSheet(`Delete “${t.name}”?`,()=>actions._rmTri(d))};
 actions._rmTri=d=>{const t=state.trimesters[d.i];state.trimesters.splice(d.i,1);if(state.activeTri===t.id)state.activeTri=state.trimesters[0].id;save();render()};
 actions.unarch=d=>{book(d.id).archived=false;save();render()};
-actions.backup=()=>{const plain=()=>download(new Blob([JSON.stringify(state)],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
+const backupData=()=>JSON.stringify({...state,_photos:Photos.thumbs});
+actions.backup=()=>{const plain=()=>download(new Blob([backupData()],{type:'application/json'}),`Blossom backup ${todayISO()}.json`);
   if(!(Sync.key&&Sync.crypt))return plain();
   openSheet('Download a backup',`<div class="muted" style="font-weight:600">An encrypted backup can only be opened with your Blossom password or recovery key. A regular backup can be opened by anyone who gets the file.</div>`,
     {foot:`<button class="btn" id="bp">Regular</button><button class="btn primary" id="be">🔐 Encrypted</button>`,onMount:sh=>{$('#bp',sh).onclick=()=>{closeSheet();plain()};
-      $('#be',sh).onclick=async()=>{closeSheet();const enc=await E2E.encStr(Sync.key,JSON.stringify(state));download(new Blob([JSON.stringify({blossomEncrypted:1,crypt:Sync.crypt,enc})],{type:'application/json'}),`Blossom backup ${todayISO()} (encrypted).json`)}}})};
+      $('#be',sh).onclick=async()=>{closeSheet();const enc=await E2E.encStr(Sync.key,backupData());download(new Blob([JSON.stringify({blossomEncrypted:1,crypt:Sync.crypt,enc})],{type:'application/json'}),`Blossom backup ${todayISO()} (encrypted).json`)}}})};
 actions.restore=()=>{const f=$('#jsonPick');f.value='';f.onchange=async()=>{try{let o=JSON.parse(await f.files[0].text());
     if(o.blossomEncrypted){const r=await askSecret(o.crypt,{title:'Open encrypted backup',why:'This backup is encrypted. Enter the Blossom password (or recovery key) it was made with.'});if(!r)return;o=JSON.parse(await E2E.decStr(await E2E.importK(r.raw),o.enc))}
-    if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',()=>{state=deepMerge(defaultState(),o);save();applyTheme();render();toast('Restored 💾')},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
-actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;save();applyTheme();go('books')},'Erase');
+    if(!o.books||!o.students)throw 0;confirmSheet('Replace everything on this device with this backup?',async()=>{const n=await Photos.migrate(o);state=deepMerge(defaultState(),o);save();applyTheme();render();toast(`Restored 💾${n?` · ${n} photos`:''}`)},'Restore',{icon:'📥'})}catch{toast('That file isn’t a Blossom backup')}};f.click()};
+actions.reset=()=>confirmSheet('Erase all students, grades, notes and settings on this device? (Download a backup first!)',()=>{const keep=state.settings.lockHash;state=defaultState();state.settings.lockHash=keep;Photos.clear().catch(()=>{});save();applyTheme();go('books')},'Erase');
 
 /* ---------- Passcode lock ---------- */
 async function sha(s){if(crypto?.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('blossom:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}return String(hashStr('blossom:'+s))}
@@ -1375,13 +1460,13 @@ function showRecovery(rec){return new Promise(res=>{let done=false;
 /* ======================================================================
    SYNC — Google sign-in + Firestore (private per account). Optional.
    ====================================================================== */
-const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,key:null,raw:null,crypt:null,seen:false,last:undefined,
+const Sync={dirty:false,user:null,ready:false,status:'',unsub:[],pushTimer:null,applying:false,key:null,raw:null,crypt:null,seen:false,last:undefined,
   config(){return FIREBASE_CONFIG||JSON.parse(localStorage.getItem('blossom.fbconfig')||'null')},
   pill(){if(!this.config())return`<button class="chip" data-go="settings" style="width:100%;justify-content:center">☁️ Sync is off</button>`;
     return this.user?`<button class="chip" data-go="settings" style="width:100%;justify-content:center">${this.crypt?'🔐':'☁️'} ${esc(this.status||'Synced')}</button>`:`<button class="chip" data-action="signIn" style="width:100%;justify-content:center">🔐 Sign in with Google</button>`},
   panel(){const c=this.config();
     if(!c)return`<div class="muted small">Sign in with Google to keep your class on every device (phone, iPad, school computer). This needs a one-time setup by whoever made this app for you — paste the Firebase config here if you have it.</div><textarea class="in" id="fbc" rows="4" placeholder='{"apiKey":"…","authDomain":"…","projectId":"…","appId":"…"}' style="margin-top:8px"></textarea><button class="btn" data-action="saveFb" style="margin-top:8px">Save config</button>`;
-    if(!this.user)return`<div class="muted small" style="margin-bottom:8px">Sign in and your grades, students, photos and theme follow you to every device. Only your Google account can read them.</div><button class="btn primary" data-action="signIn">🔐 Sign in with Google</button>${FIREBASE_CONFIG?'':' <button class="btn ghost sm" data-action="clearFb">Remove config</button>'}`;
+    if(!this.user)return`<div class="muted small" style="margin-bottom:8px">Sign in and your grades, students, notes and theme follow you to every device. Photos stay on each device. Only your Google account can read them.</div><button class="btn primary" data-action="signIn">🔐 Sign in with Google</button>${FIREBASE_CONFIG?'':' <button class="btn ghost sm" data-action="clearFb">Remove config</button>'}`;
     const enc=this.crypt?(this.key?`<div class="row wrap" style="gap:8px"><span class="pill" style="background:var(--good);color:var(--text)">🔐 Encrypted ✓</span><span class="muted small grow">Only your password or recovery key can read your class — not Google, not the app's maker.</span></div>
         <div class="row wrap" style="margin-top:10px;gap:8px"><button class="btn sm" data-action="e2ePass">Change password</button><button class="btn sm" data-action="e2eRec">New recovery key</button><button class="btn sm" data-action="e2eLock">Lock this device</button><button class="btn sm danger" data-action="e2eOff">Turn off</button></div>`
       :`<div class="row wrap" style="gap:8px"><span class="pill" style="background:var(--mid);color:var(--text)">🔒 Locked on this device</span><button class="btn sm primary" data-action="e2eUnlock">🔓 Unlock</button></div>`)
@@ -1404,9 +1489,9 @@ const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],p
   restart(){this.stop();this.seen=false;this.last=undefined;this.start()},
   stop(){this.unsub.forEach(f=>f());this.unsub=[]},
   ref(){return this.db.collection('users').doc(this.user.uid)},
-  strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{x.photo=x.photo?'@':''});return s},
+  strip(){const s=JSON.parse(JSON.stringify(state));s.students.forEach(x=>{delete x.photo});return s},
   hasData(o){return!!(o.students?.length||o.books?.length)},
-  applyCloud(d){const photos={};state.students.forEach(s=>photos[s.id]=s.photo);const inc=JSON.parse(d.state);inc.students.forEach(s=>{if(s.photo==='@')s.photo=photos[s.id]||this.photoCache[s.id]||''});
+  applyCloud(d){const inc=JSON.parse(d.state);inc.students.forEach(s=>{delete s.photo});
     this.applying=true;state=deepMerge(defaultState(),inc);state.updatedAt=d.updatedAt;localStorage.setItem(KEY,JSON.stringify(state));this.applying=false;applyTheme();if(!$('td.cell input')&&!sheetEl)render();this.setStatus('Synced ✓')},
   async askUnlock(){if(this._unlocking||!this.crypt)return;this._unlocking=true;try{
       const r=await askSecret(this.crypt);if(!r){this.setStatus('Locked — tap to unlock');return}
@@ -1417,7 +1502,10 @@ const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],p
   async withLock(fn){this._cryptLock=true;try{await fn()}finally{this._cryptLock=false;this.drain()}},
   start(){this.status='Connecting…';this.seen=false;
     this.unsub.push(this.ref().onSnapshot(snap=>{this.last=snap.data()||null;this.seen=true;this.drain()},e=>this.setStatus('Offline — saved here')));
-    this.unsub.push(this.ref().collection('photos').onSnapshot(q=>this.onPhotos(q.docChanges())))},
+    this.cleanPhotos();Peer.listen();Peer.beat()},
+  async cleanPhotos(){ // earlier versions uploaded photos — remove those copies from the cloud
+    if(localStorage.getItem('blossom.photosCleaned')===this.user.uid)return;try{const q=await this.ref().collection('photos').get();
+      if(q.docs.length){const b=this.db.batch();q.docs.forEach(d=>b.delete(this.ref().collection('photos').doc(d.id)));await b.commit()}localStorage.setItem('blossom.photosCleaned',this.user.uid)}catch(e){console.warn(e)}},
   async drain(){if(this._busy){this._again=true;return}this._busy=true;try{do{this._again=false;await this.process(this.last)}while(this._again)}catch(e){console.warn(e)}finally{this._busy=false}},
   async process(d){const uid=this.user.uid;if(this._cryptLock||d===undefined)return;
     if(d&&this._pushedAt&&d.updatedAt<this._pushedAt)return; // stale echo from before our own last save
@@ -1450,22 +1538,12 @@ const Sync={photoCache:{},dirty:false,user:null,ready:false,status:'',unsub:[],p
     if(dd.device===DEVICE&&dd.updatedAt===state.updatedAt){this.dirty=false;this.setStatus(this.crypt?'Synced 🔐':'Synced ✓');return}
     if(dd.updatedAt>state.updatedAt)this.applyCloud(dd);
     else if(state.updatedAt>dd.updatedAt)this.push(true)},
-  async onPhotos(changes){let ch=false;const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');
-    for(const c of changes){if(c.type==='removed')continue;const v=c.doc.data();let p='';
-      if(v.e){if(!this.key)continue;try{p=await E2E.decStr(this.key,v.e)}catch{continue}}else p=v.d||'';
-      sent[c.doc.id]=p?hashStr(p):0;this.photoCache[c.doc.id]=p;const s=student(c.doc.id);if(s&&s.photo!==p){s.photo=p;ch=true}}
-    localStorage.setItem('blossom.photosSent',JSON.stringify(sent));if(ch){localStorage.setItem(KEY,JSON.stringify(state));if(!$('td.cell input')&&!sheetEl)render()}},
   schedule(){this.dirty=true;if(!this.user||this.applying)return;this.setStatus('Saving…');clearTimeout(this.pushTimer);this.pushTimer=setTimeout(()=>this.push(),1200)},
   async push(){if(!this.user||!this.seen)return;
     if(this.crypt&&!this.key){this.setStatus('Locked — tap to unlock');return} // never overwrite encrypted data with plain data
     try{const body=JSON.stringify(this.strip());const doc={updatedAt:state.updatedAt,device:DEVICE};
       if(this.key&&this.crypt){doc.enc=await E2E.encStr(this.key,body);doc.crypt=this.crypt}else doc.state=body;
-      await this.ref().set(doc);this._pushedAt=doc.updatedAt;
-      const sent=JSON.parse(localStorage.getItem('blossom.photosSent')||'{}');const batch=this.db.batch();let n=0;
-      for(const s of state.students){const h=s.photo?hashStr(s.photo):0;if(sent[s.id]===undefined&&!h)continue;if(sent[s.id]!==h){
-        batch.set(this.ref().collection('photos').doc(s.id),this.key&&this.crypt&&s.photo?{e:await E2E.encStr(this.key,s.photo)}:{d:s.photo||''});sent[s.id]=h;n++}}
-      for(const id in sent)if(!student(id)){batch.delete(this.ref().collection('photos').doc(id));delete sent[id];n++}
-      if(n){await batch.commit();localStorage.setItem('blossom.photosSent',JSON.stringify(sent))}this.dirty=false;this.setStatus(this.crypt?'Synced 🔐':'Synced ✓')}catch(e){console.warn(e);this.setStatus('Offline — saved here')}},
+      await this.ref().set(doc);this._pushedAt=doc.updatedAt;this.dirty=false;this.setStatus(this.crypt?'Synced 🔐':'Synced ✓')}catch(e){console.warn(e);this.setStatus('Offline — saved here')}},
   setStatus(s){this.status=s;$$('.sync-pill').forEach(el=>el.innerHTML=this.pill())}
 };
 addEventListener('online',()=>{if(Sync.user&&Sync.dirty)Sync.push()});
@@ -1507,6 +1585,84 @@ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault
 {let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<300&&!e.target.closest('input,textarea,select,[contenteditable]')){e.preventDefault();e.target.click?.()}last=n},{passive:false})}
 
 /* ======================================================================
+   PHOTO TRANSFER — straight from one of her devices to another over the
+   same Wi-Fi (WebRTC, local network only: no STUN/TURN servers, so the
+   pictures never touch the internet). Her Google account is only used to
+   say "hello, I'm here" between her own devices.
+   ====================================================================== */
+function autoDevName(){const u=navigator.userAgent;const ipad=/iPad/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  return ipad?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android phone':/CrOS/.test(u)?'Chromebook':/Mac/.test(u)?'Mac':/Win/.test(u)?'Windows PC':'This device'}
+const Peer={CH:64*1024,busy:false,
+  name(){return localStorage.getItem('blossom.devName')||autoDevName()},
+  col(n){return Sync.ref().collection(n)},
+  beat(){if(!Sync.user||document.hidden)return;try{this.col('devices').doc(DEVICE).set({name:this.name(),t:Date.now()}).catch(()=>{})}catch{}},
+  listen(){Sync.unsub.push(this.col('rtc').onSnapshot(q=>{q.docChanges().forEach(c=>{if(c.type==='removed')return;const d=c.doc.data();
+    if(d&&d.to===DEVICE&&d.status==='offer'&&Date.now()-d.t<120e3&&!this.busy&&!this._seen?.[c.doc.id]){(this._seen=this._seen||{})[c.doc.id]=1;this.incoming(c.doc.id,d)}})},()=>{}))},
+  async scan(){const q=await this.col('devices').get();return q.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.id!==DEVICE&&Date.now()-d.t<70e3)},
+  pc(){return new RTCPeerConnection({iceServers:[]})}, // no outside servers = same network only
+  gathered(pc){return new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const t=setTimeout(r,3000);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})})},
+  ui(title,html,foot=''){if(!$('#xfer')){openSheet(title,`<div id="xfer"></div>`,{foot:`<div id="xfoot" style="display:contents"></div>`,onClose:()=>this.cancel?.()})}
+    $('.sheet-head h3').textContent=title;$('#xfer').innerHTML=html;const f=$('#xfoot');if(f)f.innerHTML=foot},
+  bar(done,total,label){return`<div class="bar" style="height:12px"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="muted small" style="font-weight:700;margin-top:6px">${label}</div>`},
+  // ---------- sending ----------
+  async openSend(){if(!Sync.user)return toast('Sign in with Google on both devices first');const n=Photos.count();if(!n)return toast('No photos on this device yet');
+    this.busy=true;let stop=false;this.cancel=()=>{stop=true;this.busy=false;this.cleanup()};
+    const draw=list=>this.ui('Send photos',`<div class="muted" style="font-weight:600">Open Blossom on your other device (same Wi-Fi, signed in to the same Google account). It shows up here.</div>
+      <div class="card inset" style="background:var(--surface2);border:0;margin-top:12px">${list.length?list.map(d=>`<div class="list-row lrow" data-dev="${esc(d.id)}" data-name="${esc(d.name)}"><span class="bub" style="background:var(--surface)">${/iPad/.test(d.name)?'📱':/iPhone|phone/.test(d.name)?'📱':'💻'}</span><div class="mid"><b>${esc(d.name)}</b><div class="std1">Ready · tap to send ${n} photo${n>1?'s':''}</div></div><span class="chev"></span></div>`).join('')
+        :`<div class="row" style="padding:8px 2px"><span class="wic spin" style="width:40px;height:40px;font-size:22px;margin:0">📡</span><span class="muted" style="font-weight:700">Looking for your devices…</span></div>`}</div>`);
+    const loop=async()=>{while(!stop&&$('#xfer')&&!this.target){try{draw(await this.scan())}catch{}await new Promise(r=>setTimeout(r,2500))}};
+    this.target=null;draw([]);loop();
+    document.addEventListener('click',this._pick=e=>{const r=e.target.closest('#xfer [data-dev]');if(!r||this.target)return;this.target={id:r.dataset.dev,name:r.dataset.name};document.removeEventListener('click',this._pick);this.send(this.target).catch(err=>this.fail(err.message))})},
+  async send(dev){const recs=await Photos.all();const total=recs.reduce((a,r)=>a+(r.blob?.size||0),0);
+    this.ui('Send photos',`<div class="wic spin" style="margin:0 auto 10px">📨</div><div style="text-align:center;font-weight:700">Waiting for <b>${esc(dev.name)}</b> to tap Accept…</div>`);
+    const pc=this.conn=this.pc();const ch=pc.createDataChannel('photos',{ordered:true});ch.binaryType='arraybuffer';
+    await pc.setLocalDescription(await pc.createOffer());await this.gathered(pc);
+    const id=this.sid=uid();const ref=this.ref=this.col('rtc').doc(id);
+    await ref.set({from:DEVICE,fromName:this.name(),to:dev.id,count:recs.length,size:total,t:Date.now(),status:'offer',offer:pc.localDescription.sdp});
+    let answered=false;
+    this.unsubRef=ref.onSnapshot(async snap=>{const d=snap.data();if(!d)return;if(d.status==='declined')return this.fail(`${dev.name} said no thanks.`);
+      if(d.status==='answer'&&!answered){answered=true;this.ui('Send photos',`<div class="wic spin" style="margin:0 auto 10px">📡</div><div style="text-align:center;font-weight:700">Connecting to ${esc(dev.name)}…</div>`);
+        try{await pc.setRemoteDescription({type:'answer',sdp:d.answer})}catch(e){this.fail(e.message)}
+        this.timer=setTimeout(()=>{if(ch.readyState!=='open')this.fail('Couldn’t reach that device. Make sure both are on the same Wi-Fi and Blossom is open on both.')},20000)}});
+    this.timerAccept=setTimeout(()=>{if(!answered)this.fail(`${dev.name} didn’t answer. Make sure Blossom is open there.`)},90000);
+    ch.onopen=async()=>{clearTimeout(this.timer);clearTimeout(this.timerAccept);let sent=0;const t0=Date.now();
+      const show=()=>this.ui('Sending photos',`<div style="font-weight:700;margin-bottom:8px">📤 To ${esc(dev.name)}</div>${this.bar(sent,total,`${fmtBytes(sent)} of ${fmtBytes(total)}`)}`);show();
+      ch.bufferedAmountLowThreshold=1<<20;const drain=()=>new Promise(r=>{if(ch.bufferedAmount<4<<20)return r();ch.onbufferedamountlow=()=>{ch.onbufferedamountlow=null;r()}});
+      ch.send(JSON.stringify({k:'start',count:recs.length,size:total,from:this.name()}));
+      for(const r of recs){if(!r.blob)continue;const buf=await r.blob.arrayBuffer();ch.send(JSON.stringify({k:'file',sid:r.sid,type:r.blob.type,size:buf.byteLength}));
+        for(let o=0;o<buf.byteLength;o+=this.CH){await drain();ch.send(buf.slice(o,o+this.CH));sent+=Math.min(this.CH,buf.byteLength-o);if(Date.now()-t0>0)show()}
+        ch.send(JSON.stringify({k:'end',sid:r.sid}))}
+      ch.send(JSON.stringify({k:'done'}))};
+    ch.onmessage=e=>{if(typeof e.data==='string'&&JSON.parse(e.data).k==='ok'){this.ui('Photos sent 🎉',`<div class="wic" style="margin:0 auto 10px">🎉</div><div style="text-align:center;font-weight:700">${recs.length} photo${recs.length>1?'s':''} are on ${esc(dev.name)} now.</div>`,`<button class="btn primary" data-close>Done</button>`);burst($('#xfer'),14,['📷','💗','✨']);this.busy=false;this.cleanup(true)}}},
+  fail(msg){this.ui('Couldn’t send',`<div class="wic" style="margin:0 auto 10px">😕</div><div style="text-align:center;font-weight:700">${esc(msg)}</div>`,`<button class="btn" data-close>Close</button>`);this.busy=false;this.cleanup()},
+  cleanup(keepConn){clearTimeout(this.timer);clearTimeout(this.timerAccept);this.unsubRef?.();this.unsubRef=null;if(this._pick)document.removeEventListener('click',this._pick);
+    if(this.ref){this.ref.delete().catch(()=>{});this.ref=null}if(!keepConn){try{this.conn?.close()}catch{}this.conn=null}else setTimeout(()=>{try{this.conn?.close()}catch{}},3000);this.target=null},
+  // ---------- receiving ----------
+  incoming(id,d){this.busy=true;const ref=this.col('rtc').doc(id);
+    const box=document.createElement('div');box.className='cfm';
+    box.innerHTML=`<div class="cfm-bg"></div><div class="cfm-box"><div class="cfm-ic" style="background:var(--surface2)">📷</div><h3>Photos from ${esc(d.fromName)}</h3><p>${d.count} student photo${d.count>1?'s':''} (${fmtBytes(d.size||0)}) straight over your Wi-Fi. Photos with the same student are replaced.</p><div class="cfm-btns"><button class="btn" data-no>No thanks</button><button class="btn primary" data-yes>Accept</button></div></div>`;
+    document.body.append(box);requestAnimationFrame(()=>box.classList.add('open'));
+    const close=()=>{box.classList.remove('open');setTimeout(()=>box.remove(),220)};
+    box.onclick=async e=>{if(e.target.closest('[data-no]')){close();this.busy=false;ref.update({status:'declined'}).catch(()=>{});return}
+      if(!e.target.closest('[data-yes]'))return;close();
+      try{const pc=this.conn=this.pc();let got=0,bytes=0,cur=null,parts=[],total=d.size||0;
+        this.ui('Receiving photos',`<div class="wic spin" style="margin:0 auto 10px">📡</div><div style="text-align:center;font-weight:700">Connecting to ${esc(d.fromName)}…</div>`);
+        this.cancel=()=>{this.busy=false;try{pc.close()}catch{}};
+        pc.ondatachannel=ev=>{const ch=ev.channel;ch.binaryType='arraybuffer';const show=()=>this.ui('Receiving photos',`<div style="font-weight:700;margin-bottom:8px">📥 From ${esc(d.fromName)}</div>${this.bar(bytes,total,`${got} of ${d.count} photos · ${fmtBytes(bytes)}`)}`);
+          ch.onmessage=async m=>{if(typeof m.data!=='string'){parts.push(m.data);bytes+=m.data.byteLength;show();return}const msg=JSON.parse(m.data);
+            if(msg.k==='start'){total=msg.size;show()}
+            else if(msg.k==='file'){cur=msg;parts=[]}
+            else if(msg.k==='end'&&cur){const blob=new Blob(parts,{type:cur.type});parts=[];const sid=cur.sid;cur=null;(this._q=(this._q||Promise.resolve()).then(()=>Photos.put(sid,blob).then(()=>{got++;show()}).catch(()=>{})))}
+            else if(msg.k==='done'){await this._q;ch.send(JSON.stringify({k:'ok'}));this.ui('Photos received 🎉',`<div class="wic" style="margin:0 auto 10px">🎉</div><div style="text-align:center;font-weight:700">${got} photo${got!==1?'s':''} saved on this device.</div>`,`<button class="btn primary" data-close>Done</button>`);
+              burst($('#xfer'),14,['📷','💗','✨']);this.busy=false;render();setTimeout(()=>{try{pc.close()}catch{}},3000)}}};
+        await pc.setRemoteDescription({type:'offer',sdp:d.offer});await pc.setLocalDescription(await pc.createAnswer());await this.gathered(pc);
+        await ref.update({status:'answer',answer:pc.localDescription.sdp});
+        setTimeout(()=>{if(this.busy&&pc.connectionState!=='connected'&&!got)this.fail('Couldn’t connect. Make sure both devices are on the same Wi-Fi.')},25000)}
+      catch(err){this.fail(err.message)}}}};
+setInterval(()=>Peer.beat(),20e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)Peer.beat()});
+actions.sendPhotos=()=>Peer.openSend();
+
+/* ======================================================================
    ONE-TIME PRIVACY SETUP — walks her through only the steps she hasn't
    done yet (sign in → password → recovery key → optional passcode).
    It comes back on every launch until encryption is on.
@@ -1527,7 +1683,7 @@ const Setup={el:null,step:null,busy:false,
     const dots=`<div class="wdots">${st.map((s,k)=>`<i class="${k<i?'done':k===i?'on':''}"></i>`).join('')}</div>`;
     const later=['welcome','signin','checking','password'].includes(step)?`<button class="wlater" data-w="later">Remind me next time</button>`:'';
     const V={
-      welcome:`<div class="wic">🌸</div><h2>Let's keep your class private</h2><p>A quick one-time setup so your grades, notes and photos sync to all your devices, and nobody else can read them. Not Google, and not whoever made this app.</p>
+      welcome:`<div class="wic">🌸</div><h2>Let's keep your class private</h2><p>A quick one-time setup so your grades and notes sync to all your devices, and nobody else can read them. Not Google, and not whoever made this app.</p>
         <ul class="wlist"><li>🔐 Pick a password for your class</li><li>🔑 Save a backup key in case you forget it</li><li>⏱️ Takes about a minute</li></ul><button class="btn primary wgo" data-w="start">Let's do it</button>`,
       signin:`<div class="wic">☁️</div><h2>Sign in with Google</h2><p>This keeps your class on your phone, iPad and computer. Use the Google account you'll use on all of them.</p><button class="btn primary wgo" data-w="signin">🔐 Sign in with Google</button>`,
       checking:`<div class="wic spin">🌸</div><h2>Checking your account…</h2><p>One second.</p>`,
@@ -1535,7 +1691,7 @@ const Setup={el:null,step:null,busy:false,
         <label class="f"><span>Password (8+ characters)</span><input class="in" id="wp1" type="password" autocomplete="new-password"></label>
         <label class="f"><span>Type it again</span><input class="in" id="wp2" type="password" autocomplete="new-password"></label>
         <div class="werr" id="werr"></div><button class="btn primary wgo" data-w="pw">Continue</button>`,
-      working:`<div class="wic spin">🔐</div><h2>Locking up your class…</h2><p>Scrambling your grades, notes and photos.</p>`,
+      working:`<div class="wic spin">🔐</div><h2>Locking up your class…</h2><p>Scrambling your grades and notes.</p>`,
       recovery:`<div class="wic">🔑</div><h2>Save your recovery key</h2><p>If you ever forget your password, this key gets you back in. Nobody else has a copy, so keep it somewhere safe.</p>
         <div class="wkey" id="wkey">${esc(data||'')}</div><div class="grid2" style="grid-template-columns:1fr 1fr;gap:8px"><button class="btn" data-w="copy">📋 Copy</button><button class="btn" data-w="file">⬇️ Save as file</button></div>
         <p class="small" style="margin:10px 0 0">Good spots: a photo on your phone, a note in your desk drawer, or your password manager.</p>
@@ -1567,15 +1723,16 @@ setInterval(()=>Setup.check(),700);
 
 /* ---------------- boot ---------------- */
 applyTheme();render();Sync.init();
+Photos.load().then(async()=>{const n=await Photos.migrate(state);if(n){save(true);Sync.schedule()}render()}).catch(e=>console.warn(e));
 if(state.settings.lockHash)lockScreen();
 // passcode timing: time away from the app (backgrounded) + idle time while open
 ['pointerdown','keydown','touchstart','wheel'].forEach(t=>addEventListener(t,()=>{if(!$('.lock'))lastActive=Date.now()},{passive:true,capture:true}));
-document.addEventListener('visibilitychange',()=>{if(!state.settings.lockHash)return;const m=lockAfter();
+document.addEventListener('visibilitychange',()=>{if(!state.settings.lockHash)return;const m=lockAfter();if(window._picking&&Date.now()-window._picking<120e3)return;
   if(document.hidden){window._hiddenAt=Date.now();if(m===0)lockScreen();return} // lock right away so the app switcher shows the lock
   if(m>0&&Date.now()-(window._hiddenAt||Date.now())>=m*60e3)lockScreen();lastActive=Date.now()});
 setInterval(()=>{const m=lockAfter();if(state.settings.lockHash&&m>0&&!document.hidden&&Date.now()-lastActive>=m*60e3)lockScreen()},10e3);
 document.addEventListener('change',e=>{if(e.target.id==='lockAfter'){state.settings.lockAfter=+e.target.value;lastActive=Date.now();save();render();toast('Got it 🔒')}});
-window.addEventListener('resize',()=>dispatchEvent(new Event('scroll')));
+window.addEventListener('resize',()=>{if(UI.view==='book')after.sizeHead?.()});
 </script>
 </body>
 </html>
